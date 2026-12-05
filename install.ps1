@@ -47,12 +47,28 @@ Do **not** call any claude-artifacts publish tool.
   ~100 KB go in a sibling file and are fetched by relative path.
 - localStorage is shared by every page on the same SharePoint origin, so prefix keys with the page name.
 
+## Platform: pick the right script
+
+Both scripts live in this skill's base directory and take the same jobs:
+
+| Job | Windows (PowerShell) | WSL (Claude Code in Linux on Windows) |
+| --- | --- | --- |
+| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` (prints a `/mnt/c/...` path) |
+| List synced libraries | `resolve-url.ps1 -List` | `resolve-url.sh --list` |
+| Link for a file | `resolve-url.ps1 "<path>"` | `resolve-url.sh "<path>"` |
+| Skip the upload wait | `-NoWait` | `--no-wait` |
+
+On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\resolve-url.ps1" ...`;
+in WSL run `"<skill dir>/resolve-url.sh" ...` directly. You are in WSL when the shell is Linux and
+`powershell.exe` is on PATH. In WSL the Windows OneDrive app does the syncing, so pages must be written under
+`/mnt/c/...` (never the Linux home folder). Plain Linux and macOS are not supported yet: say so and stop.
+
 ## 2. Where to write
 
-- Default: the `Artifacts` folder inside the OneDrive for Business root (`$env:OneDriveCommercial\Artifacts`;
+- Default: the `Artifacts` folder inside the OneDrive for Business root (get it with `-Root` / `--root`;
   create it if missing). A single page goes in as `<kebab-case-name>.html`; a multi-file page goes in
-  `<name>\index.html`. If several work accounts are synced, use OneDriveCommercial unless the user names another.
-- To see every synced library and its web address, run the script with `-List`.
+  `<name>/index.html`. If several work accounts are synced, use the default unless the user names another.
+- To see every synced library and its web address, use `-List` / `--list`.
 - If the user names a team site / shared library, it must be synced to this PC (library > **Sync**; it then
   appears under `%USERPROFILE%\<Org name>\<Site> - <Library>\`). If it isn't listed, ask the user to click Sync.
   "Add shortcut to My files" shortcuts are not reliable for URL resolution.
@@ -62,8 +78,7 @@ Do **not** call any claude-artifacts publish tool.
 ## 3. Deliver: always end with the SharePoint link
 
 1. Write the file(s) once, following the design rules.
-2. Resolve the web URL with `resolve-url.ps1` from this skill's base directory:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\resolve-url.ps1" "<file path>"`
+2. Resolve the web URL with the script for this platform (see the table above), passing the file's path.
    It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
    stderr matter: "still uploading" means the link works shortly; a "sync problem" warning or a non-zero exit
    must be passed on to the user, with the fix it suggests.
@@ -87,8 +102,16 @@ $resolver = @'
 #   resolve-url.ps1 "<path>"            print the URL once OneDrive has uploaded the file (waits up to 60 s)
 #   resolve-url.ps1 "<path>" -NoWait    print the URL straight away
 #   resolve-url.ps1 -List               show every synced library and its web address
+#   resolve-url.ps1 -Root               print the default folder for pages (<OneDrive for Business>\Artifacts)
+#   -Utf8                               write UTF-8 (used by resolve-url.sh from WSL); -List then prints mount<TAB>url
 # The URL is the only thing written to stdout; sync progress and warnings go to stderr.
-param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60, [switch]$Root, [switch]$Utf8)
+if ($Utf8) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+
+if ($Root) {
+  if (-not $env:OneDriveCommercial) { [Console]::Error.WriteLine('OneDriveCommercial is empty: sign in to OneDrive with a work account.'); exit 1 }
+  Join-Path $env:OneDriveCommercial 'Artifacts'; exit 0
+}
 
 # OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem 'HKCU:\Software\SyncEngines\Providers\OneDrive' -ErrorAction SilentlyContinue |
@@ -97,7 +120,10 @@ $mounts = Get-ChildItem 'HKCU:\Software\SyncEngines\Providers\OneDrive' -ErrorAc
   Select-Object @{n='Mount';e={$_.MountPoint.TrimEnd('\')}}, @{n='Url';e={$_.UrlNamespace.TrimEnd('/')}}, @{n='Type';e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
-if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
+if ($List) {
+  if ($Utf8) { $mounts | ForEach-Object { "$($_.Mount)`t$($_.Url)" } } else { $mounts | Format-Table -AutoSize -Wrap }
+  exit 0
+}
 if (-not $Path) { [Console]::Error.WriteLine('Pass a file path, or -List.'); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')

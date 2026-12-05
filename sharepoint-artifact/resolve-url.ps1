@@ -2,8 +2,16 @@
 #   resolve-url.ps1 "<path>"            print the URL once OneDrive has uploaded the file (waits up to 60 s)
 #   resolve-url.ps1 "<path>" -NoWait    print the URL straight away
 #   resolve-url.ps1 -List               show every synced library and its web address
+#   resolve-url.ps1 -Root               print the default folder for pages (<OneDrive for Business>\Artifacts)
+#   -Utf8                               write UTF-8 (used by resolve-url.sh from WSL); -List then prints mount<TAB>url
 # The URL is the only thing written to stdout; sync progress and warnings go to stderr.
-param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60, [switch]$Root, [switch]$Utf8)
+if ($Utf8) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+
+if ($Root) {
+  if (-not $env:OneDriveCommercial) { [Console]::Error.WriteLine('OneDriveCommercial is empty: sign in to OneDrive with a work account.'); exit 1 }
+  Join-Path $env:OneDriveCommercial 'Artifacts'; exit 0
+}
 
 # OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem 'HKCU:\Software\SyncEngines\Providers\OneDrive' -ErrorAction SilentlyContinue |
@@ -12,7 +20,10 @@ $mounts = Get-ChildItem 'HKCU:\Software\SyncEngines\Providers\OneDrive' -ErrorAc
   Select-Object @{n='Mount';e={$_.MountPoint.TrimEnd('\')}}, @{n='Url';e={$_.UrlNamespace.TrimEnd('/')}}, @{n='Type';e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
-if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
+if ($List) {
+  if ($Utf8) { $mounts | ForEach-Object { "$($_.Mount)`t$($_.Url)" } } else { $mounts | Format-Table -AutoSize -Wrap }
+  exit 0
+}
 if (-not $Path) { [Console]::Error.WriteLine('Pass a file path, or -List.'); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')

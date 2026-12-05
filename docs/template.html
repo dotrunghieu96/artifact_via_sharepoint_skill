@@ -167,11 +167,11 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
     <ol class="steps">
       <li><h3>Check what you need</h3>
         <ul>
-          <li>Claude Code on Windows</li>
+          <li>Claude Code on Windows, or in WSL on Windows</li>
           <li>The OneDrive app signed in to your work account and syncing</li>
           <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
         </ul></li>
-      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
+      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p><p>Running Claude Code in WSL? Install it there instead; Windows' OneDrive still does the syncing:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p></li>
       <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
       <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
     </ol>

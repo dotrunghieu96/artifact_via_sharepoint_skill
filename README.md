@@ -15,7 +15,7 @@ Full explainer page: [`docs/index.html`](docs/index.html).
 
 ## Requirements
 
-- Claude Code on Windows (macOS support is planned)
+- Claude Code on Windows, or in WSL on Windows (macOS and plain Linux are planned)
 - The OneDrive app signed in to a work account and syncing
 - Optional: the claude-artifacts connector in Claude, so the skill can load the latest artifact design rules
 
@@ -27,7 +27,14 @@ In a normal (non-admin) PowerShell window:
 irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex
 ```
 
-Or copy the `sharepoint-artifact` folder to `%USERPROFILE%\.claude\skills\` by hand. Restart Claude Code, then
+If you run Claude Code inside WSL, install it there instead (the Windows OneDrive app still does the syncing;
+pages go under `/mnt/c/...`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash
+```
+
+Or copy the `sharepoint-artifact` folder to `~/.claude/skills/` by hand. Restart Claude Code, then
 type `/sharepoint-artifact` or ask for a page "on SharePoint".
 
 Uninstall: delete `%USERPROFILE%\.claude\skills\sharepoint-artifact`.
@@ -38,7 +45,9 @@ Uninstall: delete `%USERPROFILE%\.claude\skills\sharepoint-artifact`.
 | --- | --- |
 | `sharepoint-artifact/SKILL.md` | The instructions Claude follows |
 | `sharepoint-artifact/resolve-url.ps1` | Turns a local path into its SharePoint URL using OneDrive's registry of synced libraries, and waits until OneDrive has uploaded the file (`-NoWait` skips that); `-List` shows every synced library |
-| `install.ps1` | Writes the two files above into your skills folder and creates `Artifacts` in your work OneDrive |
+| `sharepoint-artifact/resolve-url.sh` | WSL front end: converts paths and calls `resolve-url.ps1` through `powershell.exe` |
+| `install.ps1` | Windows installer: writes `SKILL.md` and `resolve-url.ps1` into your skills folder and creates `Artifacts` in your work OneDrive |
+| `install.sh` | WSL installer: downloads the three skill files into `~/.claude/skills/` in WSL |
 | `docs/template.html` | Source of the explainer page |
 | `docs/index.html` | The explainer page (generated) |
 | `build.ps1` | Regenerates `install.ps1` and `docs/index.html` from the files above |

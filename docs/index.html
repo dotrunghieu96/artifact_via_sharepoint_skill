@@ -167,11 +167,11 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
     <ol class="steps">
       <li><h3>Check what you need</h3>
         <ul>
-          <li>Claude Code on Windows</li>
+          <li>Claude Code on Windows, or in WSL on Windows</li>
           <li>The OneDrive app signed in to your work account and syncing</li>
           <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
         </ul></li>
-      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
+      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p><p>Running Claude Code in WSL? Install it there instead; Windows' OneDrive still does the syncing:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p></li>
       <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
       <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
     </ol>
@@ -227,12 +227,28 @@ Do **not** call any claude-artifacts publish tool.
   ~100 KB go in a sibling file and are fetched by relative path.
 - localStorage is shared by every page on the same SharePoint origin, so prefix keys with the page name.
 
+## Platform: pick the right script
+
+Both scripts live in this skill&#39;s base directory and take the same jobs:
+
+| Job | Windows (PowerShell) | WSL (Claude Code in Linux on Windows) |
+| --- | --- | --- |
+| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` (prints a `/mnt/c/...` path) |
+| List synced libraries | `resolve-url.ps1 -List` | `resolve-url.sh --list` |
+| Link for a file | `resolve-url.ps1 &quot;&lt;path&gt;&quot;` | `resolve-url.sh &quot;&lt;path&gt;&quot;` |
+| Skip the upload wait | `-NoWait` | `--no-wait` |
+
+On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; ...`;
+in WSL run `&quot;&lt;skill dir&gt;/resolve-url.sh&quot; ...` directly. You are in WSL when the shell is Linux and
+`powershell.exe` is on PATH. In WSL the Windows OneDrive app does the syncing, so pages must be written under
+`/mnt/c/...` (never the Linux home folder). Plain Linux and macOS are not supported yet: say so and stop.
+
 ## 2. Where to write
 
-- Default: the `Artifacts` folder inside the OneDrive for Business root (`$env:OneDriveCommercial\Artifacts`;
+- Default: the `Artifacts` folder inside the OneDrive for Business root (get it with `-Root` / `--root`;
   create it if missing). A single page goes in as `&lt;kebab-case-name&gt;.html`; a multi-file page goes in
-  `&lt;name&gt;\index.html`. If several work accounts are synced, use OneDriveCommercial unless the user names another.
-- To see every synced library and its web address, run the script with `-List`.
+  `&lt;name&gt;/index.html`. If several work accounts are synced, use the default unless the user names another.
+- To see every synced library and its web address, use `-List` / `--list`.
 - If the user names a team site / shared library, it must be synced to this PC (library &gt; **Sync**; it then
   appears under `%USERPROFILE%\&lt;Org name&gt;\&lt;Site&gt; - &lt;Library&gt;\`). If it isn&#39;t listed, ask the user to click Sync.
   &quot;Add shortcut to My files&quot; shortcuts are not reliable for URL resolution.
@@ -242,8 +258,7 @@ Do **not** call any claude-artifacts publish tool.
 ## 3. Deliver: always end with the SharePoint link
 
 1. Write the file(s) once, following the design rules.
-2. Resolve the web URL with `resolve-url.ps1` from this skill&#39;s base directory:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; &quot;&lt;file path&gt;&quot;`
+2. Resolve the web URL with the script for this platform (see the table above), passing the file&#39;s path.
    It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
    stderr matter: &quot;still uploading&quot; means the link works shortly; a &quot;sync problem&quot; warning or a non-zero exit
    must be passed on to the user, with the fix it suggests.
@@ -267,8 +282,16 @@ $resolver = @&#39;
 #   resolve-url.ps1 &quot;&lt;path&gt;&quot;            print the URL once OneDrive has uploaded the file (waits up to 60 s)
 #   resolve-url.ps1 &quot;&lt;path&gt;&quot; -NoWait    print the URL straight away
 #   resolve-url.ps1 -List               show every synced library and its web address
+#   resolve-url.ps1 -Root               print the default folder for pages (&lt;OneDrive for Business&gt;\Artifacts)
+#   -Utf8                               write UTF-8 (used by resolve-url.sh from WSL); -List then prints mount&lt;TAB&gt;url
 # The URL is the only thing written to stdout; sync progress and warnings go to stderr.
-param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60, [switch]$Root, [switch]$Utf8)
+if ($Utf8) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+
+if ($Root) {
+  if (-not $env:OneDriveCommercial) { [Console]::Error.WriteLine(&#39;OneDriveCommercial is empty: sign in to OneDrive with a work account.&#39;); exit 1 }
+  Join-Path $env:OneDriveCommercial &#39;Artifacts&#39;; exit 0
+}
 
 # OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; -ErrorAction SilentlyContinue |
@@ -277,7 +300,10 @@ $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; 
   Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}}, @{n=&#39;Type&#39;;e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
-if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
+if ($List) {
+  if ($Utf8) { $mounts | ForEach-Object { &quot;$($_.Mount)`t$($_.Url)&quot; } } else { $mounts | Format-Table -AutoSize -Wrap }
+  exit 0
+}
 if (-not $Path) { [Console]::Error.WriteLine(&#39;Pass a file path, or -List.&#39;); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd(&#39;\&#39;)
@@ -461,12 +487,28 @@ Do **not** call any claude-artifacts publish tool.
   ~100 KB go in a sibling file and are fetched by relative path.
 - localStorage is shared by every page on the same SharePoint origin, so prefix keys with the page name.
 
+## Platform: pick the right script
+
+Both scripts live in this skill&#39;s base directory and take the same jobs:
+
+| Job | Windows (PowerShell) | WSL (Claude Code in Linux on Windows) |
+| --- | --- | --- |
+| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` (prints a `/mnt/c/...` path) |
+| List synced libraries | `resolve-url.ps1 -List` | `resolve-url.sh --list` |
+| Link for a file | `resolve-url.ps1 &quot;&lt;path&gt;&quot;` | `resolve-url.sh &quot;&lt;path&gt;&quot;` |
+| Skip the upload wait | `-NoWait` | `--no-wait` |
+
+On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; ...`;
+in WSL run `&quot;&lt;skill dir&gt;/resolve-url.sh&quot; ...` directly. You are in WSL when the shell is Linux and
+`powershell.exe` is on PATH. In WSL the Windows OneDrive app does the syncing, so pages must be written under
+`/mnt/c/...` (never the Linux home folder). Plain Linux and macOS are not supported yet: say so and stop.
+
 ## 2. Where to write
 
-- Default: the `Artifacts` folder inside the OneDrive for Business root (`$env:OneDriveCommercial\Artifacts`;
+- Default: the `Artifacts` folder inside the OneDrive for Business root (get it with `-Root` / `--root`;
   create it if missing). A single page goes in as `&lt;kebab-case-name&gt;.html`; a multi-file page goes in
-  `&lt;name&gt;\index.html`. If several work accounts are synced, use OneDriveCommercial unless the user names another.
-- To see every synced library and its web address, run the script with `-List`.
+  `&lt;name&gt;/index.html`. If several work accounts are synced, use the default unless the user names another.
+- To see every synced library and its web address, use `-List` / `--list`.
 - If the user names a team site / shared library, it must be synced to this PC (library &gt; **Sync**; it then
   appears under `%USERPROFILE%\&lt;Org name&gt;\&lt;Site&gt; - &lt;Library&gt;\`). If it isn&#39;t listed, ask the user to click Sync.
   &quot;Add shortcut to My files&quot; shortcuts are not reliable for URL resolution.
@@ -476,8 +518,7 @@ Do **not** call any claude-artifacts publish tool.
 ## 3. Deliver: always end with the SharePoint link
 
 1. Write the file(s) once, following the design rules.
-2. Resolve the web URL with `resolve-url.ps1` from this skill&#39;s base directory:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; &quot;&lt;file path&gt;&quot;`
+2. Resolve the web URL with the script for this platform (see the table above), passing the file&#39;s path.
    It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
    stderr matter: &quot;still uploading&quot; means the link works shortly; a &quot;sync problem&quot; warning or a non-zero exit
    must be passed on to the user, with the fix it suggests.
@@ -500,8 +541,16 @@ tell the user to check it renders.</pre></div>
 #   resolve-url.ps1 &quot;&lt;path&gt;&quot;            print the URL once OneDrive has uploaded the file (waits up to 60 s)
 #   resolve-url.ps1 &quot;&lt;path&gt;&quot; -NoWait    print the URL straight away
 #   resolve-url.ps1 -List               show every synced library and its web address
+#   resolve-url.ps1 -Root               print the default folder for pages (&lt;OneDrive for Business&gt;\Artifacts)
+#   -Utf8                               write UTF-8 (used by resolve-url.sh from WSL); -List then prints mount&lt;TAB&gt;url
 # The URL is the only thing written to stdout; sync progress and warnings go to stderr.
-param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60, [switch]$Root, [switch]$Utf8)
+if ($Utf8) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+
+if ($Root) {
+  if (-not $env:OneDriveCommercial) { [Console]::Error.WriteLine(&#39;OneDriveCommercial is empty: sign in to OneDrive with a work account.&#39;); exit 1 }
+  Join-Path $env:OneDriveCommercial &#39;Artifacts&#39;; exit 0
+}
 
 # OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; -ErrorAction SilentlyContinue |
@@ -510,7 +559,10 @@ $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; 
   Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}}, @{n=&#39;Type&#39;;e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
-if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
+if ($List) {
+  if ($Utf8) { $mounts | ForEach-Object { &quot;$($_.Mount)`t$($_.Url)&quot; } } else { $mounts | Format-Table -AutoSize -Wrap }
+  exit 0
+}
 if (-not $Path) { [Console]::Error.WriteLine(&#39;Pass a file path, or -List.&#39;); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd(&#39;\&#39;)
