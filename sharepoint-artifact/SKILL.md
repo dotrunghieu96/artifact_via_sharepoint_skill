@@ -59,6 +59,9 @@ Do **not** call any claude-artifacts publish tool.
    It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
    stderr matter: "still uploading" means the link works shortly; a "sync problem" warning or a non-zero exit
    must be passed on to the user, with the fix it suggests.
+   Accented folder names (common in non-English orgs) can be typed in a different Unicode form from the real
+   folder, which silently creates a lookalike folder outside the library. The script detects this and moves the
+   file into the real folder; if it says "Moved", use the path it printed from then on (for later edits too).
 3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
    the local path.
 

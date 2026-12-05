@@ -67,6 +67,9 @@ Do **not** call any claude-artifacts publish tool.
    It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
    stderr matter: "still uploading" means the link works shortly; a "sync problem" warning or a non-zero exit
    must be passed on to the user, with the fix it suggests.
+   Accented folder names (common in non-English orgs) can be typed in a different Unicode form from the real
+   folder, which silently creates a lookalike folder outside the library. The script detects this and moves the
+   file into the real folder; if it says "Moved", use the path it printed from then on (for later edits too).
 3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
    the local path.
 
@@ -98,10 +101,43 @@ if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
 if (-not $Path) { [Console]::Error.WriteLine('Pass a file path, or -List.'); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+# Accented names can be stored composed or decomposed; NTFS treats the two as different names, so compare in one
+# form (NFC) and then work with the real on-disk names.
+function Get-Nfc([string]$s) { $s.Normalize([Text.NormalizationForm]::FormC) }
+# Note: PowerShell's -eq/-ceq are culture-aware and treat both forms as equal; use ordinal comparisons for real names.
+$fullN = Get-Nfc $full
 # Longest mount wins (a team-site library may sit inside another synced root).
-$m = $mounts | Where-Object { $full -eq $_.Mount -or $full.StartsWith($_.Mount + '\', 'OrdinalIgnoreCase') } |
+$m = $mounts | Where-Object { $mn = Get-Nfc $_.Mount; $fullN -ieq $mn -or $fullN.StartsWith($mn + '\', 'OrdinalIgnoreCase') } |
   Sort-Object { $_.Mount.Length } -Descending | Select-Object -First 1
 if (-not $m) { [Console]::Error.WriteLine("Not inside a synced SharePoint/OneDrive for Business library: $full. Run with -List to see synced libraries."); exit 1 }
+
+# Rebuild the path from the real names on disk: segment by segment, use an existing entry whose name matches
+# in NFC, otherwise keep the segment as given (it doesn't exist yet).
+$segs = $fullN.Substring((Get-Nfc $m.Mount).Length) -split '\\' | Where-Object { $_ }
+$exact = $m.Mount
+foreach ($seg in $segs) {
+  $hit = if (Test-Path -LiteralPath $exact -PathType Container) {
+    Get-ChildItem -LiteralPath $exact -Force -ErrorAction SilentlyContinue | Where-Object { (Get-Nfc $_.Name) -ieq $seg } | Select-Object -First 1
+  }
+  $exact = Join-Path $exact $(if ($hit) { $hit.Name } else { $seg })
+}
+
+# A path typed in the other Unicode form creates a lookalike folder outside the library, which never syncs.
+# If the file landed there, move it into the real folder and remove the lookalike folders once empty.
+if (-not [string]::Equals($exact, $full, [StringComparison]::Ordinal) -and (Test-Path -LiteralPath $full -PathType Leaf) -and -not (Test-Path -LiteralPath $exact)) {
+  New-Item -ItemType Directory -Force -Path (Split-Path -LiteralPath $exact) | Out-Null
+  Move-Item -LiteralPath $full -Destination $exact
+  $d = Split-Path -LiteralPath $full
+  # Only lookalike folders: empty, not on the real path, and not above the library's own level.
+  while ($d -and -not $exact.StartsWith($d + '\', 'Ordinal') -and (Get-Nfc $d).Length -ge (Get-Nfc $m.Mount).Length -and
+         (Test-Path -LiteralPath $d) -and -not (Get-ChildItem -LiteralPath $d -Force)) {
+    Remove-Item -LiteralPath $d; $d = Split-Path -LiteralPath $d
+  }
+  [Console]::Error.WriteLine("Moved the file into the synced folder (its path used a different Unicode form): $exact")
+} elseif (-not [string]::Equals($exact, $full, [StringComparison]::Ordinal) -and (Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Path -LiteralPath $exact)) {
+  [Console]::Error.WriteLine("Warning: two copies exist. $full is a lookalike path (same name, different Unicode form) and should be deleted; the link is for $exact.")
+}
+$full = $exact
 
 # Encode every path segment; unescape first so an already-encoded base (Shared%20Documents) isn't encoded twice.
 function ConvertTo-UrlPath([string]$p, [string]$sep) {
