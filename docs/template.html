@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharePoint artifacts skill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a how-to for colleagues, calm and exact
+   IDEA a weekly paper's explainer page: red tab, rules, one diagram that does the explaining
+   PICTURE the route a page takes: Claude Code > synced folder > SharePoint > colleagues
+   COLOUR white ground, ink #121212, red #e3120b for the link step, slate #2e6f8e support, pale #e3ecf0 panels
+   TYPE Source Serif 4 600 display + Inter text
+   LAYOUT laptop: title across, route full width under it, then install steps beside the script; phone: title, vertical route, steps, script */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8edf0);--mut:light-dark(#4a5560,#9fb0ba);--red:light-dark(#e3120b,#ff5a4a);--sl:light-dark(#2e6f8e,#82bcd8);--pan:light-dark(#e3ecf0,#1a2830);--rule:light-dark(#c9d3d9,#2c3d47)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,50px);max-width:16em}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--sl)}
+code{font:14px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:18px}
+.lede{font-size:18px;color:var(--mut);margin-top:14px;max-width:62ch}
+.top{border-bottom:1px solid var(--rule)}
+figure{margin:28px 0 0}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px}
+.route{width:100%;height:auto;display:block;color:var(--ink)}
+.route text{font-family:Inter,system-ui,sans-serif;fill:currentColor}
+.route .t{font-size:16px;font-weight:600}
+.route .s{font-size:13px;fill:var(--mut)}
+.route .a{font-size:13px}
+.route .hot{fill:var(--red)}
+.v{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;padding:14px 0;border-top:1px solid var(--rule)}
+.steps li:first-child{border-top:0;padding-top:0}
+.steps li::before{content:counter(s);font:600 28px/1 "Source Serif 4",Georgia,serif;color:var(--red);grid-row:span 2}
+.steps p{margin:0;color:var(--mut)}
+.steps ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+.code{background:var(--pan);border-top:3px solid var(--sl)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.bar b{font-size:14px}
+pre{margin:0;padding:14px;overflow-x:auto;max-height:440px;font:13px/1.5 Consolas,"Cascadia Mono",monospace;tab-size:2}
+button{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:0 16px;border:1px solid var(--sl);background:var(--bg);color:var(--sl);cursor:pointer}
+button:hover{background:var(--sl);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.note{font-size:14px;color:var(--mut);margin-top:10px}
+.alt{background:var(--pan)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--mut);border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:10px 10px 10px 0;vertical-align:top}
+td:first-child{font-weight:600}
+.alt td,.alt th{border-color:color-mix(in srgb,var(--rule) 70%,var(--ink))}
+.map{display:grid;gap:4px;margin:16px 0;padding:14px;border-left:3px solid var(--red);background:var(--bg)}
+.map span{font-size:13px;color:var(--mut)}
+.map code{font-size:13px}
+details{border-top:1px solid var(--rule)}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;padding:14px 0;font-weight:600}
+details .code{margin-bottom:18px}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.h{display:none}.v{display:block;max-width:420px}.grid,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;font-weight:400;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+  <span class="tab">Claude Code skill</span>
+  <h1>Claude-made pages, hosted on our own SharePoint</h1>
+  <p class="lede">The sharepoint-artifact skill has Claude design a page to the same standard as a claude.ai artifact, save it into your synced OneDrive folder, and give you the SharePoint link. You open it and share it with people in the organisation, as you would any file.</p>
+
+  <figure>
+    <svg class="route h" viewBox="0 0 1040 236" role="img" aria-label="A page goes from Claude Code, as a file write, into the synced OneDrive folder; OneDrive syncs it to SharePoint, where the skill works out its link; you share that link with colleagues.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <symbol id="i-term" viewBox="0 0 50 40"><rect x="1" y="1" width="48" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><polyline points="11,14 19,20 11,26" fill="none" stroke="currentColor" stroke-width="2.5"/><line x1="23" y1="27" x2="36" y2="27" stroke="currentColor" stroke-width="2.5"/></symbol>
+        <symbol id="i-fold" viewBox="0 0 50 40"><path d="M2 6h16l5 5h25v27H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="16" y="18" width="18" height="14" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="19" y1="23" x2="31" y2="23" stroke="currentColor" stroke-width="1.5"/><line x1="19" y1="27" x2="27" y2="27" stroke="currentColor" stroke-width="1.5"/></symbol>
+        <symbol id="i-cloud" viewBox="0 0 50 40"><path d="M13 34a10 10 0 0 1-1-20a14 14 0 0 1 26-3a11 11 0 0 1 1 23z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+        <symbol id="i-ppl" viewBox="0 0 50 40"><circle cx="18" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 38a14 14 0 0 1 28 0" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="36" cy="14" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M33 26a10 10 0 0 1 14 12" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="20" y="20" width="170" height="150"/>
+        <rect x="297" y="20" width="170" height="150"/>
+        <rect x="850" y="20" width="170" height="150"/>
+      </g>
+      <rect x="573" y="20" width="170" height="150" fill="none" stroke="var(--red)" stroke-width="3"/>
+      <use href="#i-term" x="78" y="44" width="54" height="44"/>
+      <use href="#i-fold" x="355" y="44" width="54" height="44"/>
+      <use href="#i-cloud" x="631" y="44" width="54" height="44" class="hot" style="color:var(--red)"/>
+      <use href="#i-ppl" x="908" y="44" width="54" height="44"/>
+      <text class="t" x="105" y="122" text-anchor="middle">Claude Code</text>
+      <text class="s" x="105" y="144" text-anchor="middle">designs report.html</text>
+      <text class="t" x="382" y="122" text-anchor="middle">Synced folder</text>
+      <text class="s" x="382" y="144" text-anchor="middle">OneDrive - Org\Artifacts</text>
+      <text class="t" x="658" y="122" text-anchor="middle">SharePoint</text>
+      <text class="s" x="658" y="144" text-anchor="middle">org-my.sharepoint.com</text>
+      <text class="t" x="935" y="122" text-anchor="middle">Colleagues</text>
+      <text class="s" x="935" y="144" text-anchor="middle">open it in a browser</text>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ah)">
+        <line x1="194" y1="95" x2="291" y2="95"/>
+        <line x1="471" y1="95" x2="567" y2="95"/>
+        <line x1="747" y1="95" x2="844" y2="95" stroke-dasharray="6 5"/>
+      </g>
+      <text class="a" x="243" y="84" text-anchor="middle">saves file</text>
+      <text class="a" x="519" y="84" text-anchor="middle">OneDrive syncs</text>
+      <text class="a" x="796" y="84" text-anchor="middle">you share</text>
+      <text class="a" x="796" y="116" text-anchor="middle" style="fill:var(--mut)">by hand</text>
+      <text class="a hot" x="658" y="204" text-anchor="middle">Claude gives you this link</text>
+      <line x1="658" y1="174" x2="658" y2="188" stroke="var(--red)" stroke-width="2"/>
+    </svg>
+
+    <svg class="route v" viewBox="0 0 360 540" role="img" aria-label="A page goes from Claude Code, as a file write, into the synced OneDrive folder; OneDrive syncs it to SharePoint, where the skill works out its link; you share that link with colleagues.">
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="10" y="10" width="340" height="90"/>
+        <rect x="10" y="150" width="340" height="90"/>
+        <rect x="10" y="430" width="340" height="90"/>
+      </g>
+      <rect x="10" y="290" width="340" height="90" fill="none" stroke="var(--red)" stroke-width="3"/>
+      <use href="#i-term" x="26" y="33" width="54" height="44"/>
+      <use href="#i-fold" x="26" y="173" width="54" height="44"/>
+      <use href="#i-cloud" x="26" y="313" width="54" height="44" style="color:var(--red)"/>
+      <use href="#i-ppl" x="26" y="453" width="54" height="44"/>
+      <text class="t" x="98" y="50">Claude Code</text>
+      <text class="s" x="98" y="72">designs report.html</text>
+      <text class="t" x="98" y="190">Synced folder</text>
+      <text class="s" x="98" y="212">OneDrive - Org\Artifacts</text>
+      <text class="t" x="98" y="330">SharePoint</text>
+      <text class="s hot" x="98" y="352" style="fill:var(--red)">Claude gives you this link</text>
+      <text class="t" x="98" y="470">Colleagues</text>
+      <text class="s" x="98" y="492">open it in a browser</text>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ah)">
+        <line x1="53" y1="102" x2="53" y2="146"/>
+        <line x1="53" y1="242" x2="53" y2="286"/>
+        <line x1="53" y1="382" x2="53" y2="426" stroke-dasharray="6 5"/>
+      </g>
+      <text class="a" x="72" y="129">saves file</text>
+      <text class="a" x="72" y="269">OneDrive syncs</text>
+      <text class="a" x="72" y="409">you share, by hand</text>
+    </svg>
+    <figcaption>Delivery is a file write; OneDrive does the upload. The skill works out the SharePoint link from the local path, so nothing needs signing in and sharing stays your decision.</figcaption>
+  </figure>
+</div>
+</header>
+
+<section class="band" id="install">
+<div class="wrap grid">
+  <div>
+    <h2>Install it with one paste</h2>
+    <ol class="steps">
+      <li><h3>Check what you need</h3>
+        <ul>
+          <li>Claude Code on Windows</li>
+          <li>The OneDrive app signed in to your work account and syncing</li>
+          <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
+        </ul></li>
+      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code>irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
+      <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
+      <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
+    </ol>
+  </div>
+  <div class="code">
+    <div class="bar"><b>install-sharepoint-artifact.ps1</b><button type="button" data-copy="c-install">Copy script</button></div>
+    <pre id="c-install">{{INSTALL}}</pre>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="use">
+<div class="wrap cols">
+  <div>
+    <h2>What to ask for</h2>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>You say</th><th>You get</th></tr></thead>
+      <tbody>
+        <tr><td>/sharepoint-artifact a one-page status report from notes.md</td><td>status-report.html in Artifacts, plus its link</td></tr>
+        <tr><td>Make a dashboard of sales.csv on SharePoint</td><td>A sales-dashboard folder holding index.html and the CSV beside it</td></tr>
+        <tr><td>Put it in the Marketing site's Documents library</td><td>The page in that team site, if the library is synced to your PC</td></tr>
+        <tr><td>Make the chart on yesterday's page bigger</td><td>The same file edited in place; the link doesn't change</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Pages follow the claude.ai artifact design rules: both light and dark themes, readable at phone width, no claude.ai-only features.</p>
+  </div>
+  <div>
+    <h2>How it finds the link</h2>
+    <p>The OneDrive app records the web address of every library it syncs, in <code>HKCU\Software\SyncEngines\Providers\OneDrive</code>. <code>resolve-url.ps1</code> finds the library that holds the file, takes the rest of the path and URL-encodes it, so spaces and accented folder names work.</p>
+    <div class="map">
+      <span>Local file</span><code>C:\Users\an\OneDrive - Contoso\Artifacts\report.html</code>
+      <span>Link Claude gives you</span><code>https://contoso-my.sharepoint.com/personal/an_contoso_com/Documents/Artifacts/report.html</code>
+    </div>
+    <p><b>Team sites work too.</b> Open the library in SharePoint and click <b>Sync</b>. Avoid "Add shortcut to My files": shortcuts don't record the site's address in a way the script can use. Run the script with <code>-List</code> to see every synced library.</p>
+  </div>
+</div>
+</section>
+
+<section class="band" id="trouble">
+<div class="wrap">
+  <h2>If something goes wrong</h2>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>What you see</th><th>Why</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>The link says the file isn't found</td><td>OneDrive is still uploading</td><td>Wait a few seconds, or check the OneDrive icon in the taskbar</td></tr>
+      <tr><td>The browser downloads the page instead of showing it</td><td>That tenant or site is set to download HTML files</td><td>Ask your SharePoint admin, or use a library where pages render</td></tr>
+      <tr><td>"Not inside a synced SharePoint/OneDrive for Business library"</td><td>The file is outside every synced folder, or the team site was added as a shortcut</td><td>Click Sync in the library and ask again</td></tr>
+      <tr><td>/sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check the two files are in the skills folder</td></tr>
+      <tr><td>The install script stops: OneDriveCommercial is empty</td><td>No work account is signed in to OneDrive</td><td>Sign in from the OneDrive app, then run the script again</td></tr>
+      <tr><td>Pages look plainer than claude.ai artifacts</td><td>The claude-artifacts connector isn't on, so the latest design rules can't load</td><td>Turn the connector on in Claude's settings</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="files">
+<div class="wrap">
+  <h2>The two files, to read before you install</h2>
+  <details>
+    <summary>SKILL.md: what Claude is told to do</summary>
+    <div class="code"><div class="bar"><b>SKILL.md</b><button type="button" data-copy="c-skill">Copy</button></div><pre id="c-skill">{{SKILL}}</pre></div>
+  </details>
+  <details>
+    <summary>resolve-url.ps1: turns a local path into its SharePoint link</summary>
+    <div class="code"><div class="bar"><b>resolve-url.ps1</b><button type="button" data-copy="c-script">Copy</button></div><pre id="c-script">{{SCRIPT}}</pre></div>
+  </details>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+  <p>To uninstall, delete <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code>. The pages you made stay in OneDrive.</p>
+  <p>Source, Apache 2.0: <a href="https://github.com/dotrunghieu96/artifact_via_sharepoint_skill">github.com/dotrunghieu96/artifact_via_sharepoint_skill</a></p>
+</div>
+</footer>
+
+<script>
+{
+  const done = (b, t) => { const o = b.dataset.label || b.textContent; b.dataset.label = o; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
+  const pick = el => { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-copy]');
+    if (!b) return;
+    const el = document.getElementById(b.dataset.copy);
+    try { await navigator.clipboard.writeText(el.textContent); done(b, 'Copied'); }
+    catch { pick(el); done(b, 'Press Ctrl+C'); }
+  });
+}
+</script>
+</body>
+</html>
