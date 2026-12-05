@@ -43,11 +43,13 @@ figcaption{font-size:14px;color:var(--mut);margin-top:10px}
 .v{display:none}
 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
 .steps{list-style:none;margin:0;padding:0;counter-reset:s}
-.steps li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;padding:14px 0;border-top:1px solid var(--rule)}
-.steps li:first-child{border-top:0;padding-top:0}
-.steps li::before{content:counter(s);font:600 28px/1 "Source Serif 4",Georgia,serif;color:var(--red);grid-row:span 2}
-.steps p{margin:0;color:var(--mut)}
+.steps>li{counter-increment:s;position:relative;padding:14px 0 14px 52px;border-top:1px solid var(--rule)}
+.steps>li:first-child{border-top:0;padding-top:0}
+.steps>li::before{content:counter(s);position:absolute;left:0;font:600 28px/1 "Source Serif 4",Georgia,serif;color:var(--red)}
+.steps>li:not(:first-child)::before{top:14px}
+.steps p{margin:0 0 6px;color:var(--mut)}
 .steps ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+.one{display:block;margin-top:4px;padding:8px 10px;background:var(--pan);color:var(--ink);font-size:13px}
 .code{background:var(--pan);border-top:3px solid var(--sl)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule)}
 .bar b{font-size:14px}
@@ -169,7 +171,7 @@ footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mut)}
           <li>The OneDrive app signed in to your work account and syncing</li>
           <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
         </ul></li>
-      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code>irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
+      <li><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
       <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
       <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
     </ol>
@@ -242,8 +244,11 @@ Do **not** call any claude-artifacts publish tool.
 1. Write the file(s) once, following the design rules.
 2. Resolve the web URL with `resolve-url.ps1` from this skill&#39;s base directory:
    `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; &quot;&lt;file path&gt;&quot;`
+   It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
+   stderr matter: &quot;still uploading&quot; means the link works shortly; a &quot;sync problem&quot; warning or a non-zero exit
+   must be passed on to the user, with the fix it suggests.
 3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
-   the local path. If it 404s, sync may still be uploading, so wait a few seconds.
+   the local path.
 
 This applies every time a page is created **or edited**, including small follow-up edits later in the
 conversation: re-run the script and show the link again, even though it hasn&#39;t changed. Never finish a
@@ -256,27 +261,65 @@ tell the user to check it renders.
 
 $resolver = @&#39;
 # Resolve a local file in a OneDrive/SharePoint-synced folder to its web URL.
-# Usage: powershell -NoProfile -File resolve-url.ps1 &quot;&lt;absolute path&gt;&quot;   (or -List to show synced libraries)
-param([string]$Path, [switch]$List)
+#   resolve-url.ps1 &quot;&lt;path&gt;&quot;            print the URL once OneDrive has uploaded the file (waits up to 60 s)
+#   resolve-url.ps1 &quot;&lt;path&gt;&quot; -NoWait    print the URL straight away
+#   resolve-url.ps1 -List               show every synced library and its web address
+# The URL is the only thing written to stdout; sync progress and warnings go to stderr.
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
 
+# OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; -ErrorAction SilentlyContinue |
   ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.MountPoint -and $_.UrlNamespace -like &#39;https://*sharepoint.com/*&#39; } |
-  Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}} |
+  Where-Object { $_.MountPoint -and $_.UrlNamespace -like &#39;https://*sharepoint.com/*&#39; -and (Test-Path -LiteralPath $_.MountPoint) } |
+  Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}}, @{n=&#39;Type&#39;;e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
 if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
-if (-not $Path) { Write-Error &#39;Pass a file path, or -List.&#39;; exit 2 }
+if (-not $Path) { [Console]::Error.WriteLine(&#39;Pass a file path, or -List.&#39;); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd(&#39;\&#39;)
 # Longest mount wins (a team-site library may sit inside another synced root).
 $m = $mounts | Where-Object { $full -eq $_.Mount -or $full.StartsWith($_.Mount + &#39;\&#39;, &#39;OrdinalIgnoreCase&#39;) } |
   Sort-Object { $_.Mount.Length } -Descending | Select-Object -First 1
-if (-not $m) { Write-Error &quot;Not inside a synced SharePoint/OneDrive for Business library: $full&quot;; exit 1 }
+if (-not $m) { [Console]::Error.WriteLine(&quot;Not inside a synced SharePoint/OneDrive for Business library: $full. Run with -List to see synced libraries.&quot;); exit 1 }
 
-$rel = $full.Substring($m.Mount.Length).TrimStart(&#39;\&#39;)
-$enc = ($rel -split &#39;\\&#39; | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString($_) }) -join &#39;/&#39;
-if ($enc) { &quot;$($m.Url)/$enc&quot; } else { $m.Url }
+# Encode every path segment; unescape first so an already-encoded base (Shared%20Documents) isn&#39;t encoded twice.
+function ConvertTo-UrlPath([string]$p, [string]$sep) {
+  ($p -split [regex]::Escape($sep) | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString([Uri]::UnescapeDataString($_)) }) -join &#39;/&#39;
+}
+$base = [Uri]$m.Url
+$url = $base.GetLeftPart([UriPartial]::Authority) + &#39;/&#39; + (ConvertTo-UrlPath $base.AbsolutePath &#39;/&#39;)
+$rel = ConvertTo-UrlPath $full.Substring($m.Mount.Length) &#39;\&#39;
+if ($rel) { $url = &quot;$url/$rel&quot; }
+
+# Wait for OneDrive to finish uploading, using the sync state Explorer shows as the status icon.
+# System.StorageProviderState: 1 sparse, 2 in sync, 3 pinned = done; 7 error, 8 warning, 9 excluded = problem;
+# anything else (4 pending upload, 6 transferring, ...) = still syncing.
+if (-not $NoWait) {
+  if (-not (Test-Path -LiteralPath $full)) {
+    [Console]::Error.WriteLine(&quot;Warning: $full does not exist yet; the link will 404 until it does.&quot;)
+  } else {
+    $shell = New-Object -ComObject Shell.Application
+    $deadline = (Get-Date).AddSeconds($Timeout)
+    $said = $false
+    while ($true) {
+      $item = $shell.Namespace([IO.Path]::GetDirectoryName($full)).ParseName([IO.Path]::GetFileName($full))
+      $state = if ($item) { $item.ExtendedProperty(&#39;System.StorageProviderState&#39;) } else { $null }
+      if ($null -eq $state -or $state -in 1, 2, 3) { break }
+      if ($state -in 7, 8, 9) {
+        [Console]::Error.WriteLine(&quot;Warning: OneDrive reports a sync problem for this file (state $state). Check the OneDrive icon in the taskbar.&quot;)
+        break
+      }
+      if ((Get-Date) -gt $deadline) {
+        [Console]::Error.WriteLine(&quot;Warning: still uploading after $Timeout s; the link works once OneDrive finishes.&quot;)
+        break
+      }
+      if (-not $said) { [Console]::Error.WriteLine(&#39;Waiting for OneDrive to upload...&#39;); $said = $true }
+      Start-Sleep -Milliseconds 1000
+    }
+  }
+}
+$url
 &#39;@
 [IO.File]::WriteAllText((Join-Path $dir &#39;resolve-url.ps1&#39;), $resolver, $utf8)
 
@@ -305,7 +348,7 @@ New-Item -ItemType Directory -Force (Join-Path $env:OneDriveCommercial &#39;Arti
   </div>
   <div>
     <h2>How it finds the link</h2>
-    <p>The OneDrive app records the web address of every library it syncs, in <code>HKCU\Software\SyncEngines\Providers\OneDrive</code>. <code>resolve-url.ps1</code> finds the library that holds the file, takes the rest of the path and URL-encodes it, so spaces and accented folder names work.</p>
+    <p>The OneDrive app records the web address of every library it syncs, in <code>HKCU\Software\SyncEngines\Providers\OneDrive</code>. <code>resolve-url.ps1</code> finds the library that holds the file, takes the rest of the path and URL-encodes it, so spaces and accented folder names work. It then waits for OneDrive to finish uploading the file, so the link works the moment Claude hands it to you.</p>
     <div class="map">
       <span>Local file</span><code>C:\Users\an\OneDrive - Contoso\Artifacts\report.html</code>
       <span>Link Claude gives you</span><code>https://contoso-my.sharepoint.com/personal/an_contoso_com/Documents/Artifacts/report.html</code>
@@ -322,7 +365,8 @@ New-Item -ItemType Directory -Force (Join-Path $env:OneDriveCommercial &#39;Arti
   <table class="stack">
     <thead><tr><th>What you see</th><th>Why</th><th>Fix</th></tr></thead>
     <tbody>
-      <tr><td>The link says the file isn't found</td><td>OneDrive is still uploading</td><td>Wait a few seconds, or check the OneDrive icon in the taskbar</td></tr>
+      <tr><td>Claude says the file is still uploading</td><td>OneDrive took longer than a minute (a big file or a slow connection)</td><td>The link starts working when the OneDrive icon in the taskbar stops syncing</td></tr>
+      <tr><td>Claude reports a sync problem</td><td>OneDrive couldn't upload the file: a name it rejects, no space left, or you're signed out</td><td>Click the OneDrive icon in the taskbar; it says what's wrong</td></tr>
       <tr><td>The browser downloads the page instead of showing it</td><td>That tenant or site is set to download HTML files</td><td>Ask your SharePoint admin, or use a library where pages render</td></tr>
       <tr><td>"Not inside a synced SharePoint/OneDrive for Business library"</td><td>The file is outside every synced folder, or the team site was added as a shortcut</td><td>Click Sync in the library and ask again</td></tr>
       <tr><td>/sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check the two files are in the skills folder</td></tr>
@@ -397,8 +441,11 @@ Do **not** call any claude-artifacts publish tool.
 1. Write the file(s) once, following the design rules.
 2. Resolve the web URL with `resolve-url.ps1` from this skill&#39;s base directory:
    `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; &quot;&lt;file path&gt;&quot;`
+   It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
+   stderr matter: &quot;still uploading&quot; means the link works shortly; a &quot;sync problem&quot; warning or a non-zero exit
+   must be passed on to the user, with the fix it suggests.
 3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
-   the local path. If it 404s, sync may still be uploading, so wait a few seconds.
+   the local path.
 
 This applies every time a page is created **or edited**, including small follow-up edits later in the
 conversation: re-run the script and show the link again, even though it hasn&#39;t changed. Never finish a
@@ -410,27 +457,65 @@ tell the user to check it renders.</pre></div>
   <details>
     <summary>resolve-url.ps1: turns a local path into its SharePoint link</summary>
     <div class="code"><div class="bar"><b>resolve-url.ps1</b><button type="button" data-copy="c-script">Copy</button></div><pre id="c-script"># Resolve a local file in a OneDrive/SharePoint-synced folder to its web URL.
-# Usage: powershell -NoProfile -File resolve-url.ps1 &quot;&lt;absolute path&gt;&quot;   (or -List to show synced libraries)
-param([string]$Path, [switch]$List)
+#   resolve-url.ps1 &quot;&lt;path&gt;&quot;            print the URL once OneDrive has uploaded the file (waits up to 60 s)
+#   resolve-url.ps1 &quot;&lt;path&gt;&quot; -NoWait    print the URL straight away
+#   resolve-url.ps1 -List               show every synced library and its web address
+# The URL is the only thing written to stdout; sync progress and warnings go to stderr.
+param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60)
 
+# OneDrive records each synced library (local folder + web address) here.
 $mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; -ErrorAction SilentlyContinue |
   ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.MountPoint -and $_.UrlNamespace -like &#39;https://*sharepoint.com/*&#39; } |
-  Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}} |
+  Where-Object { $_.MountPoint -and $_.UrlNamespace -like &#39;https://*sharepoint.com/*&#39; -and (Test-Path -LiteralPath $_.MountPoint) } |
+  Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}}, @{n=&#39;Type&#39;;e={$_.LibraryType}} |
   Sort-Object Mount -Unique
 
 if ($List) { $mounts | Format-Table -AutoSize -Wrap; exit 0 }
-if (-not $Path) { Write-Error &#39;Pass a file path, or -List.&#39;; exit 2 }
+if (-not $Path) { [Console]::Error.WriteLine(&#39;Pass a file path, or -List.&#39;); exit 2 }
 
 $full = [IO.Path]::GetFullPath($Path).TrimEnd(&#39;\&#39;)
 # Longest mount wins (a team-site library may sit inside another synced root).
 $m = $mounts | Where-Object { $full -eq $_.Mount -or $full.StartsWith($_.Mount + &#39;\&#39;, &#39;OrdinalIgnoreCase&#39;) } |
   Sort-Object { $_.Mount.Length } -Descending | Select-Object -First 1
-if (-not $m) { Write-Error &quot;Not inside a synced SharePoint/OneDrive for Business library: $full&quot;; exit 1 }
+if (-not $m) { [Console]::Error.WriteLine(&quot;Not inside a synced SharePoint/OneDrive for Business library: $full. Run with -List to see synced libraries.&quot;); exit 1 }
 
-$rel = $full.Substring($m.Mount.Length).TrimStart(&#39;\&#39;)
-$enc = ($rel -split &#39;\\&#39; | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString($_) }) -join &#39;/&#39;
-if ($enc) { &quot;$($m.Url)/$enc&quot; } else { $m.Url }</pre></div>
+# Encode every path segment; unescape first so an already-encoded base (Shared%20Documents) isn&#39;t encoded twice.
+function ConvertTo-UrlPath([string]$p, [string]$sep) {
+  ($p -split [regex]::Escape($sep) | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString([Uri]::UnescapeDataString($_)) }) -join &#39;/&#39;
+}
+$base = [Uri]$m.Url
+$url = $base.GetLeftPart([UriPartial]::Authority) + &#39;/&#39; + (ConvertTo-UrlPath $base.AbsolutePath &#39;/&#39;)
+$rel = ConvertTo-UrlPath $full.Substring($m.Mount.Length) &#39;\&#39;
+if ($rel) { $url = &quot;$url/$rel&quot; }
+
+# Wait for OneDrive to finish uploading, using the sync state Explorer shows as the status icon.
+# System.StorageProviderState: 1 sparse, 2 in sync, 3 pinned = done; 7 error, 8 warning, 9 excluded = problem;
+# anything else (4 pending upload, 6 transferring, ...) = still syncing.
+if (-not $NoWait) {
+  if (-not (Test-Path -LiteralPath $full)) {
+    [Console]::Error.WriteLine(&quot;Warning: $full does not exist yet; the link will 404 until it does.&quot;)
+  } else {
+    $shell = New-Object -ComObject Shell.Application
+    $deadline = (Get-Date).AddSeconds($Timeout)
+    $said = $false
+    while ($true) {
+      $item = $shell.Namespace([IO.Path]::GetDirectoryName($full)).ParseName([IO.Path]::GetFileName($full))
+      $state = if ($item) { $item.ExtendedProperty(&#39;System.StorageProviderState&#39;) } else { $null }
+      if ($null -eq $state -or $state -in 1, 2, 3) { break }
+      if ($state -in 7, 8, 9) {
+        [Console]::Error.WriteLine(&quot;Warning: OneDrive reports a sync problem for this file (state $state). Check the OneDrive icon in the taskbar.&quot;)
+        break
+      }
+      if ((Get-Date) -gt $deadline) {
+        [Console]::Error.WriteLine(&quot;Warning: still uploading after $Timeout s; the link works once OneDrive finishes.&quot;)
+        break
+      }
+      if (-not $said) { [Console]::Error.WriteLine(&#39;Waiting for OneDrive to upload...&#39;); $said = $true }
+      Start-Sleep -Milliseconds 1000
+    }
+  }
+}
+$url</pre></div>
   </details>
 </div>
 </section>

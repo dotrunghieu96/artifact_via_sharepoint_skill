@@ -56,8 +56,11 @@ Do **not** call any claude-artifacts publish tool.
 1. Write the file(s) once, following the design rules.
 2. Resolve the web URL with `resolve-url.ps1` from this skill's base directory:
    `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\resolve-url.ps1" "<file path>"`
+   It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
+   stderr matter: "still uploading" means the link works shortly; a "sync problem" warning or a non-zero exit
+   must be passed on to the user, with the fix it suggests.
 3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
-   the local path. If it 404s, sync may still be uploading, so wait a few seconds.
+   the local path.
 
 This applies every time a page is created **or edited**, including small follow-up edits later in the
 conversation: re-run the script and show the link again, even though it hasn't changed. Never finish a

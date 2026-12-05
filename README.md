@@ -15,7 +15,7 @@ Full explainer page: [`docs/index.html`](docs/index.html).
 
 ## Requirements
 
-- Claude Code on Windows
+- Claude Code on Windows (macOS support is planned)
 - The OneDrive app signed in to a work account and syncing
 - Optional: the claude-artifacts connector in Claude, so the skill can load the latest artifact design rules
 
@@ -37,7 +37,7 @@ Uninstall: delete `%USERPROFILE%\.claude\skills\sharepoint-artifact`.
 | Path | What it is |
 | --- | --- |
 | `sharepoint-artifact/SKILL.md` | The instructions Claude follows |
-| `sharepoint-artifact/resolve-url.ps1` | Turns a local path into its SharePoint URL using OneDrive's registry of synced libraries; `-List` shows them all |
+| `sharepoint-artifact/resolve-url.ps1` | Turns a local path into its SharePoint URL using OneDrive's registry of synced libraries, and waits until OneDrive has uploaded the file (`-NoWait` skips that); `-List` shows every synced library |
 | `install.ps1` | Writes the two files above into your skills folder and creates `Artifacts` in your work OneDrive |
 | `docs/template.html` | Source of the explainer page |
 | `docs/index.html` | The explainer page (generated) |
