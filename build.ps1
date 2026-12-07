@@ -1,5 +1,5 @@
-# Regenerates install.ps1 and docs/index.html from sharepoint-artifact/* and docs/template.html.
-# Run after changing SKILL.md, resolve-url.ps1 or the template:  powershell -ExecutionPolicy Bypass -File build.ps1
+# Regenerates install.ps1 and docs/index.html from sharepoint-artifact/*, install.sh and docs/template.html.
+# Run after changing any of them:  powershell -ExecutionPolicy Bypass -File build.ps1
 # Optional: -Publish <path> also writes the page there (e.g. into a synced OneDrive folder).
 param([string]$Publish)
 $ErrorActionPreference = 'Stop'
@@ -47,6 +47,7 @@ if ($m.Success) {
   $page = $page.Replace('<figure>', "<svg width=`"0`" height=`"0`" style=`"position:absolute`" aria-hidden=`"true`">$($m.Value.Trim())</svg>`n  <figure>")
 }
 $page = $page.Replace('{{INSTALL}}', (& $enc $install)).Replace('{{SKILL}}', (& $enc $skill)).Replace('{{SCRIPT}}', (& $enc $resolver))
+$page = $page.Replace('{{INSTALLSH}}', (& $enc (Read-Text 'install.sh'))).Replace('{{SH}}', (& $enc (Read-Text 'sharepoint-artifact\resolve-url.sh'))).Replace('{{MACJS}}', (& $enc (Read-Text 'sharepoint-artifact\resolve-url-mac.js')))
 if ($page -match '\{\{\w+\}\}') { throw 'Unreplaced token in template.' }
 [IO.File]::WriteAllText((Join-Path $root 'docs\index.html'), $page, $utf8)
 if ($Publish) { [IO.File]::WriteAllText($Publish, $page, $utf8); "Published to $Publish" }

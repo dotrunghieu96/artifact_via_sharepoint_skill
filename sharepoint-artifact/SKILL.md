@@ -43,17 +43,21 @@ Do **not** call any claude-artifacts publish tool.
 
 Both scripts live in this skill's base directory and take the same jobs:
 
-| Job | Windows (PowerShell) | WSL (Claude Code in Linux on Windows) |
+| Job | Windows (PowerShell) | macOS and WSL |
 | --- | --- | --- |
-| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` (prints a `/mnt/c/...` path) |
+| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` |
 | List synced libraries | `resolve-url.ps1 -List` | `resolve-url.sh --list` |
 | Link for a file | `resolve-url.ps1 "<path>"` | `resolve-url.sh "<path>"` |
 | Skip the upload wait | `-NoWait` | `--no-wait` |
 
 On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\resolve-url.ps1" ...`;
-in WSL run `"<skill dir>/resolve-url.sh" ...` directly. You are in WSL when the shell is Linux and
-`powershell.exe` is on PATH. In WSL the Windows OneDrive app does the syncing, so pages must be written under
-`/mnt/c/...` (never the Linux home folder). Plain Linux and macOS are not supported yet: say so and stop.
+on macOS and in WSL run `"<skill dir>/resolve-url.sh" ...` directly (it picks the platform itself).
+- macOS: OneDrive for Mac syncs into `~/Library/CloudStorage/OneDrive-<Org>` (your files) and
+  `~/Library/CloudStorage/OneDrive-SharedLibraries-<Org>/<Site> - <Library>` (team sites). Write pages there,
+  never into a OneDrive folder elsewhere in the home folder.
+- WSL (the shell is Linux and `powershell.exe` is on PATH): the Windows OneDrive app does the syncing, so pages
+  must be written under `/mnt/c/...` (never the Linux home folder); `--root` prints that path.
+- Plain Linux is not supported: say so and stop.
 
 ## 2. Where to write
 
@@ -61,8 +65,10 @@ in WSL run `"<skill dir>/resolve-url.sh" ...` directly. You are in WSL when the 
   create it if missing). A single page goes in as `<kebab-case-name>.html`; a multi-file page goes in
   `<name>/index.html`. If several work accounts are synced, use the default unless the user names another.
 - To see every synced library and its web address, use `-List` / `--list`.
-- If the user names a team site / shared library, it must be synced to this PC (library > **Sync**; it then
-  appears under `%USERPROFILE%\<Org name>\<Site> - <Library>\`). If it isn't listed, ask the user to click Sync.
+- If the user names a team site / shared library, it must be synced to this computer (library > **Sync**; it
+  then appears under `%USERPROFILE%\<Org name>\<Site> - <Library>\` on Windows, or
+  `~/Library/CloudStorage/OneDrive-SharedLibraries-<Org>/<Site> - <Library>/` on macOS). If it isn't listed, ask
+  the user to click Sync.
   "Add shortcut to My files" shortcuts are not reliable for URL resolution.
 - Never overwrite an existing file without checking with the user first. To edit a page you made earlier, edit
   the file in place (the URL stays the same).
