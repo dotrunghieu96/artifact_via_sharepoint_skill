@@ -55,7 +55,8 @@ Read them before installing: they are short, and the [explainer page](docs/index
 - On Windows, Claude runs `resolve-url.ps1` with `-ExecutionPolicy RemoteSigned` for that one process. In WSL it
   uses `Bypass`, because Windows treats files under `\\wsl.localhost` as remote and RemoteSigned refuses them.
 
-For IT admins: the marketplace can be allow-listed in Claude Code's managed settings.
+For IT admins: the marketplace can be allow-listed in Claude Code's managed settings. Each release carries
+`SHA256SUMS` and a signed build-provenance attestation; see [SECURITY.md](SECURITY.md) to check them.
 
 ## What's here
 
@@ -81,7 +82,7 @@ For IT admins: the marketplace can be allow-listed in Claude Code's managed sett
 - Every create or edit ends with the page's SharePoint link.
 - `docs/index.html` embeds copies of the files in `skills/sharepoint-artifact/`. After changing them, run
   `powershell -ExecutionPolicy RemoteSigned -File build.ps1`, and bump `version` in `.claude-plugin/plugin.json`
-  so installed copies update.
+  so installed copies update. Tag `v<version>` to publish a release.
 
 ## License
 

@@ -1,0 +1,41 @@
+# On a v* tag: package the plugin, publish SHA256SUMS and a signed build-provenance attestation.
+name: release
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check tag matches plugin.json version
+        run: |
+          v=$(jq -r .version .claude-plugin/plugin.json)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != plugin.json version $v"; exit 1; }
+
+      - name: Package
+        run: |
+          mkdir dist
+          zip -rX "dist/sharepoint-artifact-$GITHUB_REF_NAME.zip" .claude-plugin skills LICENSE README.md
+          cp skills/sharepoint-artifact/* dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
