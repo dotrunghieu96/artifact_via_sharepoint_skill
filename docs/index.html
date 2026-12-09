@@ -13,7 +13,7 @@
    PICTURE the route a page takes: Claude Code > synced folder > SharePoint > colleagues
    COLOUR white ground, ink #121212, red #e3120b for the link step, slate #2e6f8e support, pale #e3ecf0 panels
    TYPE Source Serif 4 600 display + Inter text
-   LAYOUT laptop: title across, route full width under it, then install steps beside the script; phone: title, vertical route, steps, script */
+   LAYOUT laptop: title across, route full width under it, then install steps beside the commands; phone: title, vertical route, steps, script */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8edf0);--mut:light-dark(#4a5560,#9fb0ba);--red:light-dark(#e3120b,#ff5a4a);--sl:light-dark(#2e6f8e,#82bcd8);--pan:light-dark(#e3ecf0,#1a2830);--rule:light-dark(#c9d3d9,#2c3d47)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -171,7 +171,7 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
 <section class="band" id="install">
 <div class="wrap grid">
   <div>
-    <h2>Install it with one paste</h2>
+    <h2>Install it as a Claude Code plugin</h2>
     <fieldset class="os" id="os"><legend>Your computer</legend>
       <input type="radio" name="os" id="os-win" value="win"><label for="os-win">Windows</label>
       <input type="radio" name="os" id="os-mac" value="mac"><label for="os-mac">Mac</label>
@@ -187,257 +187,15 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
           <li data-only="mac">The OneDrive app signed in to your work account, with setup finished: <b>OneDrive - your org</b> shows in Finder's sidebar</li>
           <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
         </ul></li>
-      <li data-only="win"><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
-      <li data-only="mac"><h3>Run one line in Terminal</h3><p>Open Terminal (Spotlight: <kbd>⌘</kbd> Space, type Terminal) and paste:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p><p>It puts the skill in <code>~/.claude/skills/sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive, <code>~/Library/CloudStorage/OneDrive-YourOrg</code>. Nothing else to install: it uses tools built into macOS.</p></li>
-      <li data-only="wsl"><h3>Run one line in your WSL shell</h3><p>Install inside WSL, where Claude Code runs; Windows' OneDrive still does the syncing, so pages go under <code>/mnt/c/...</code>:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p></li>
-      <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
+      <li><h3>Add the plugin in Claude Code</h3><p>Type these two commands into Claude Code. Claude Code downloads the plugin from GitHub; no script runs during install, and you can read every file first (below).</p><p><code class="one">/plugin marketplace add dotrunghieu96/artifact_via_sharepoint_skill</code></p><p><code class="one">/plugin install sharepoint-artifact@artifact-via-sharepoint</code></p></li>
+      <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact:sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
       <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
     </ol>
   </div>
-  <div class="code" data-only="win">
-    <div class="bar"><b>install-sharepoint-artifact.ps1</b><button type="button" data-copy="c-install">Copy script</button></div>
-    <pre id="c-install"># Installs the sharepoint-artifact skill for Claude Code (Windows + OneDrive for Business)
-$ErrorActionPreference = &#39;Stop&#39;
-if (-not $env:OneDriveCommercial) { throw &#39;OneDriveCommercial is empty: sign in to OneDrive with your work account first.&#39; }
-$dir = Join-Path $env:USERPROFILE &#39;.claude\skills\sharepoint-artifact&#39;
-New-Item -ItemType Directory -Force $dir | Out-Null
-$utf8 = New-Object System.Text.UTF8Encoding $false
-
-$skill = @&#39;
----
-name: sharepoint-artifact
-description: Make an HTML page/artifact (report, dashboard, explainer, mockup, tool, test page...) designed to claude.ai artifact standards, but hosted on the user&#39;s SharePoint/OneDrive for Business by writing it into a locally synced folder instead of publishing to claude.ai; then give the web URL so the user can open it and share it within their Microsoft org. Use when the user asks for a page, artifact or shareable HTML and wants it on SharePoint/OneDrive, or invokes /sharepoint-artifact.
----
-
-# HTML artifacts via synced SharePoint / OneDrive
-
-Same artifacts as claude.ai, different final location. Design and build the page exactly as you would a
-claude.ai artifact; only the delivery step changes. The OneDrive sync client uploads anything written into a
-synced folder, so delivery is just a file write. The user opens the URL and shares it from the browser themselves
-(Share &gt; &quot;People in &lt;org&gt;&quot;). Do not create share links or change permissions.
-
-## 1. Design: use the claude.ai artifact design rules
-
-Before writing a new page or restyling one, load the current rules from the claude-artifacts server (they are
-updated there, so always fetch them, never rely on memory):
-
-- `mcp__claude-artifacts__guide` with `topic: &quot;design&quot;`: always.
-- `topic: &quot;diagrams&quot;` if the page draws a diagram; `topic: &quot;editorial&quot;` for a landing page, game, or a tool/app
-  the user will keep or share.
-
-Follow them fully (the six-line plan comment in `&lt;style&gt;`, picture, colour, type, layout, substance, the
-&quot;build it not to break&quot; rules, the starter CSS, both themes, 400px/720px widths). An edit of an existing page
-keeps its look. If the guide tool isn&#39;t available, still apply the same standard from what you know of it.
-
-**Ignore the claude.ai-only parts** (in the guide and the pages topic): publishing (`publish_files`,
-`publish_version`, `edit_version`, slugs, base_version, shared_live), `guide(intent)` / artifact types,
-`describe_capabilities`, `window.claude.hot` snapshot/ready, thumbnails, and the outside-org review.
-Do **not** call any claude-artifacts publish tool.
-
-**Hosting differences on SharePoint:**
-- No viewer-set `data-theme`, so `prefers-color-scheme` decides. Keep the starter CSS&#39;s `data-theme` rules anyway
-  (harmless), and make sure both light and dark look right.
-- Pages are not in claude.ai&#39;s sandbox, but the tenant&#39;s own policy is unknown. Stay conservative: load
-  libraries/fonts from the same CDNs the guide allows (cdnjs, jsdelivr, unpkg, Google Fonts), inline images as
-  data: URIs or ship them as files next to the page, and don&#39;t rely on alert/confirm, downloads, window.open or
-  cross-origin fetch.
-- Multi-file is fine: a subfolder with `index.html` plus relative `.css/.js/.csv/.json/.png` files. Datasets over
-  ~100 KB go in a sibling file and are fetched by relative path.
-- localStorage is shared by every page on the same SharePoint origin, so prefix keys with the page name.
-
-## Platform: pick the right script
-
-Both scripts live in this skill&#39;s base directory and take the same jobs:
-
-| Job | Windows (PowerShell) | macOS and WSL |
-| --- | --- | --- |
-| Default folder | `resolve-url.ps1 -Root` | `resolve-url.sh --root` |
-| List synced libraries | `resolve-url.ps1 -List` | `resolve-url.sh --list` |
-| Link for a file | `resolve-url.ps1 &quot;&lt;path&gt;&quot;` | `resolve-url.sh &quot;&lt;path&gt;&quot;` |
-| Skip the upload wait | `-NoWait` | `--no-wait` |
-
-On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; ...`;
-on macOS and in WSL run `&quot;&lt;skill dir&gt;/resolve-url.sh&quot; ...` directly (it picks the platform itself).
-- macOS: OneDrive for Mac syncs into `~/Library/CloudStorage/OneDrive-&lt;Org&gt;` (your files) and
-  `~/Library/CloudStorage/OneDrive-SharedLibraries-&lt;Org&gt;/&lt;Site&gt; - &lt;Library&gt;` (team sites). Write pages there,
-  never into a OneDrive folder elsewhere in the home folder.
-- WSL (the shell is Linux and `powershell.exe` is on PATH): the Windows OneDrive app does the syncing, so pages
-  must be written under `/mnt/c/...` (never the Linux home folder); `--root` prints that path.
-- Plain Linux is not supported: say so and stop.
-
-## 2. Where to write
-
-- Default: the `Artifacts` folder inside the OneDrive for Business root (get it with `-Root` / `--root`;
-  create it if missing). A single page goes in as `&lt;kebab-case-name&gt;.html`; a multi-file page goes in
-  `&lt;name&gt;/index.html`. If several work accounts are synced, use the default unless the user names another.
-- To see every synced library and its web address, use `-List` / `--list`.
-- If the user names a team site / shared library, it must be synced to this computer (library &gt; **Sync**; it
-  then appears under `%USERPROFILE%\&lt;Org name&gt;\&lt;Site&gt; - &lt;Library&gt;\` on Windows, or
-  `~/Library/CloudStorage/OneDrive-SharedLibraries-&lt;Org&gt;/&lt;Site&gt; - &lt;Library&gt;/` on macOS). If it isn&#39;t listed, ask
-  the user to click Sync.
-  &quot;Add shortcut to My files&quot; shortcuts are not reliable for URL resolution.
-- Never overwrite an existing file without checking with the user first. To edit a page you made earlier, edit
-  the file in place (the URL stays the same).
-
-## 3. Deliver: always end with the SharePoint link
-
-1. Write the file(s) once, following the design rules.
-2. Resolve the web URL with the script for this platform (see the table above), passing the file&#39;s path.
-   It waits (up to 60 s) until OneDrive has uploaded the file, then prints only the URL on stdout. Messages on
-   stderr matter: &quot;still uploading&quot; means the link works shortly; a &quot;sync problem&quot; warning or a non-zero exit
-   must be passed on to the user, with the fix it suggests.
-   Accented folder names (common in non-English orgs) can be typed in a different Unicode form from the real
-   folder, which silently creates a lookalike folder outside the library. The script detects this and moves the
-   file into the real folder; if it says &quot;Moved&quot;, use the path it printed from then on (for later edits too).
-3. Reply in one sentence on what the page is (or what changed), then the SharePoint URL on its own line, then
-   the local path.
-
-This applies every time a page is created **or edited**, including small follow-up edits later in the
-conversation: re-run the script and show the link again, even though it hasn&#39;t changed. Never finish a
-create/edit turn without the link. For a multi-file page, link its `index.html`.
-
-A tenant or team site may be set to download HTML instead of rendering it. For the first page in a new library,
-tell the user to check it renders.
-&#39;@
-[IO.File]::WriteAllText((Join-Path $dir &#39;SKILL.md&#39;), $skill, $utf8)
-
-$resolver = @&#39;
-# Resolve a local file in a OneDrive/SharePoint-synced folder to its web URL.
-#   resolve-url.ps1 &quot;&lt;path&gt;&quot;            print the URL once OneDrive has uploaded the file (waits up to 60 s)
-#   resolve-url.ps1 &quot;&lt;path&gt;&quot; -NoWait    print the URL straight away
-#   resolve-url.ps1 -List               show every synced library and its web address
-#   resolve-url.ps1 -Root               print the default folder for pages (&lt;OneDrive for Business&gt;\Artifacts)
-#   -Utf8                               write UTF-8 (used by resolve-url.sh from WSL); -List then prints mount&lt;TAB&gt;url
-# The URL is the only thing written to stdout; sync progress and warnings go to stderr.
-param([string]$Path, [switch]$List, [switch]$NoWait, [int]$Timeout = 60, [switch]$Root, [switch]$Utf8)
-if ($Utf8) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
-
-if ($Root) {
-  if (-not $env:OneDriveCommercial) { [Console]::Error.WriteLine(&#39;OneDriveCommercial is empty: sign in to OneDrive with a work account.&#39;); exit 1 }
-  Join-Path $env:OneDriveCommercial &#39;Artifacts&#39;; exit 0
-}
-
-# OneDrive records each synced library (local folder + web address) here.
-$mounts = Get-ChildItem &#39;HKCU:\Software\SyncEngines\Providers\OneDrive&#39; -ErrorAction SilentlyContinue |
-  ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.MountPoint -and $_.UrlNamespace -like &#39;https://*sharepoint.com/*&#39; -and (Test-Path -LiteralPath $_.MountPoint) } |
-  Select-Object @{n=&#39;Mount&#39;;e={$_.MountPoint.TrimEnd(&#39;\&#39;)}}, @{n=&#39;Url&#39;;e={$_.UrlNamespace.TrimEnd(&#39;/&#39;)}}, @{n=&#39;Type&#39;;e={$_.LibraryType}} |
-  Sort-Object Mount -Unique
-
-if ($List) {
-  if ($Utf8) { $mounts | ForEach-Object { &quot;$($_.Mount)`t$($_.Url)&quot; } } else { $mounts | Format-Table -AutoSize -Wrap }
-  exit 0
-}
-if (-not $Path) { [Console]::Error.WriteLine(&#39;Pass a file path, or -List.&#39;); exit 2 }
-
-$full = [IO.Path]::GetFullPath($Path).TrimEnd(&#39;\&#39;)
-# Accented names can be stored composed or decomposed; NTFS treats the two as different names, so compare in one
-# form (NFC) and then work with the real on-disk names.
-function Get-Nfc([string]$s) { $s.Normalize([Text.NormalizationForm]::FormC) }
-# Note: PowerShell&#39;s -eq/-ceq are culture-aware and treat both forms as equal; use ordinal comparisons for real names.
-$fullN = Get-Nfc $full
-# Longest mount wins (a team-site library may sit inside another synced root).
-$m = $mounts | Where-Object { $mn = Get-Nfc $_.Mount; $fullN -ieq $mn -or $fullN.StartsWith($mn + &#39;\&#39;, &#39;OrdinalIgnoreCase&#39;) } |
-  Sort-Object { $_.Mount.Length } -Descending | Select-Object -First 1
-if (-not $m) { [Console]::Error.WriteLine(&quot;Not inside a synced SharePoint/OneDrive for Business library: $full. Run with -List to see synced libraries.&quot;); exit 1 }
-
-# Rebuild the path from the real names on disk: segment by segment, use an existing entry whose name matches
-# in NFC, otherwise keep the segment as given (it doesn&#39;t exist yet).
-$segs = $fullN.Substring((Get-Nfc $m.Mount).Length) -split &#39;\\&#39; | Where-Object { $_ }
-$exact = $m.Mount
-foreach ($seg in $segs) {
-  $hit = if (Test-Path -LiteralPath $exact -PathType Container) {
-    Get-ChildItem -LiteralPath $exact -Force -ErrorAction SilentlyContinue | Where-Object { (Get-Nfc $_.Name) -ieq $seg } | Select-Object -First 1
-  }
-  $exact = Join-Path $exact $(if ($hit) { $hit.Name } else { $seg })
-}
-
-# A path typed in the other Unicode form creates a lookalike folder outside the library, which never syncs.
-# If the file landed there, move it into the real folder and remove the lookalike folders once empty.
-if (-not [string]::Equals($exact, $full, [StringComparison]::Ordinal) -and (Test-Path -LiteralPath $full -PathType Leaf) -and -not (Test-Path -LiteralPath $exact)) {
-  New-Item -ItemType Directory -Force -Path (Split-Path -LiteralPath $exact) | Out-Null
-  Move-Item -LiteralPath $full -Destination $exact
-  $d = Split-Path -LiteralPath $full
-  # Only lookalike folders: empty, not on the real path, and not above the library&#39;s own level.
-  while ($d -and -not $exact.StartsWith($d + &#39;\&#39;, &#39;Ordinal&#39;) -and (Get-Nfc $d).Length -ge (Get-Nfc $m.Mount).Length -and
-         (Test-Path -LiteralPath $d) -and -not (Get-ChildItem -LiteralPath $d -Force)) {
-    Remove-Item -LiteralPath $d; $d = Split-Path -LiteralPath $d
-  }
-  [Console]::Error.WriteLine(&quot;Moved the file into the synced folder (its path used a different Unicode form): $exact&quot;)
-} elseif (-not [string]::Equals($exact, $full, [StringComparison]::Ordinal) -and (Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Path -LiteralPath $exact)) {
-  [Console]::Error.WriteLine(&quot;Warning: two copies exist. $full is a lookalike path (same name, different Unicode form) and should be deleted; the link is for $exact.&quot;)
-}
-$full = $exact
-
-# Encode every path segment; unescape first so an already-encoded base (Shared%20Documents) isn&#39;t encoded twice.
-function ConvertTo-UrlPath([string]$p, [string]$sep) {
-  ($p -split [regex]::Escape($sep) | Where-Object { $_ } | ForEach-Object { [Uri]::EscapeDataString([Uri]::UnescapeDataString($_)) }) -join &#39;/&#39;
-}
-$base = [Uri]$m.Url
-$url = $base.GetLeftPart([UriPartial]::Authority) + &#39;/&#39; + (ConvertTo-UrlPath $base.AbsolutePath &#39;/&#39;)
-$rel = ConvertTo-UrlPath $full.Substring($m.Mount.Length) &#39;\&#39;
-if ($rel) { $url = &quot;$url/$rel&quot; }
-
-# Wait for OneDrive to finish uploading, using the sync state Explorer shows as the status icon.
-# System.StorageProviderState: 1 sparse, 2 in sync, 3 pinned = done; 7 error, 8 warning, 9 excluded = problem;
-# anything else (4 pending upload, 6 transferring, ...) = still syncing.
-if (-not $NoWait) {
-  if (-not (Test-Path -LiteralPath $full)) {
-    [Console]::Error.WriteLine(&quot;Warning: $full does not exist yet; the link will 404 until it does.&quot;)
-  } else {
-    $shell = New-Object -ComObject Shell.Application
-    $deadline = (Get-Date).AddSeconds($Timeout)
-    $said = $false
-    while ($true) {
-      $item = $shell.Namespace([IO.Path]::GetDirectoryName($full)).ParseName([IO.Path]::GetFileName($full))
-      $state = if ($item) { $item.ExtendedProperty(&#39;System.StorageProviderState&#39;) } else { $null }
-      if ($null -eq $state -or $state -in 1, 2, 3) { break }
-      if ($state -in 7, 8, 9) {
-        [Console]::Error.WriteLine(&quot;Warning: OneDrive reports a sync problem for this file (state $state). Check the OneDrive icon in the taskbar.&quot;)
-        break
-      }
-      if ((Get-Date) -gt $deadline) {
-        [Console]::Error.WriteLine(&quot;Warning: still uploading after $Timeout s; the link works once OneDrive finishes.&quot;)
-        break
-      }
-      if (-not $said) { [Console]::Error.WriteLine(&#39;Waiting for OneDrive to upload...&#39;); $said = $true }
-      Start-Sleep -Milliseconds 1000
-    }
-  }
-}
-$url
-&#39;@
-[IO.File]::WriteAllText((Join-Path $dir &#39;resolve-url.ps1&#39;), $resolver, $utf8)
-
-New-Item -ItemType Directory -Force (Join-Path $env:OneDriveCommercial &#39;Artifacts&#39;) | Out-Null
-&quot;Installed to $dir. Pages will go to $env:OneDriveCommercial\Artifacts. Restart Claude Code.&quot;</pre>
-  </div>
-  <div class="code" data-only="mac wsl">
-    <div class="bar"><b>install.sh: what the one line runs</b><button type="button" data-copy="c-install-sh">Copy script</button></div>
-    <pre id="c-install-sh">#!/usr/bin/env bash
-# Installs the sharepoint-artifact skill for Claude Code on macOS (OneDrive for Mac does the syncing) or in WSL
-# (the Windows OneDrive app does the syncing).
-#   curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash
-# SPA_SRC=&lt;dir&gt; installs from a local checkout&#39;s sharepoint-artifact folder instead of GitHub.
-set -euo pipefail
-
-if [[ &quot;$(uname -s)&quot; != Darwin ]] &amp;&amp; { ! command -v powershell.exe &gt;/dev/null || ! command -v wslpath &gt;/dev/null; }; then
-  echo &quot;This installer is for macOS, or WSL with Windows interop. Plain Linux is not supported yet.&quot; &gt;&amp;2
-  exit 1
-fi
-
-raw=https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/sharepoint-artifact
-dir=&quot;$HOME/.claude/skills/sharepoint-artifact&quot;
-mkdir -p &quot;$dir&quot;
-for f in SKILL.md resolve-url.sh resolve-url.ps1 resolve-url-mac.js; do
-  if [[ -n &quot;${SPA_SRC:-}&quot; ]]; then cp &quot;$SPA_SRC/$f&quot; &quot;$dir/$f&quot;; else curl -fsSL &quot;$raw/$f&quot; -o &quot;$dir/$f&quot;; fi
-done
-tr -d &#39;\r&#39; &lt; &quot;$dir/resolve-url.sh&quot; &gt; &quot;$dir/resolve-url.sh.tmp&quot; &amp;&amp; mv &quot;$dir/resolve-url.sh.tmp&quot; &quot;$dir/resolve-url.sh&quot;
-chmod +x &quot;$dir/resolve-url.sh&quot;
-
-root=$(&quot;$dir/resolve-url.sh&quot; --root) || { echo &quot;Installed to $dir, but no OneDrive for Business folder was found. Sign in to OneDrive with a work account, finish setup, then run this again.&quot; &gt;&amp;2; exit 1; }
-mkdir -p &quot;$root&quot;
-echo &quot;Installed to $dir. Pages will go to $root. Restart Claude Code.&quot;</pre>
+  <div class="code">
+    <div class="bar"><b>Type in Claude Code</b><button type="button" data-copy="c-install">Copy</button></div>
+    <pre id="c-install">/plugin marketplace add dotrunghieu96/artifact_via_sharepoint_skill
+/plugin install sharepoint-artifact@artifact-via-sharepoint</pre>
   </div>
 </div>
 </section>
@@ -484,9 +242,8 @@ echo &quot;Installed to $dir. Pages will go to $root. Restart Claude Code.&quot;
       <tr><td>The browser downloads the page instead of showing it</td><td>That tenant or site is set to download HTML files</td><td>Ask your SharePoint admin, or use a library where pages render</td></tr>
       <tr><td>"Not inside a synced SharePoint/OneDrive for Business library"</td><td>The file is outside every synced folder, or the team site was added as a shortcut</td><td>Click Sync in the library and ask again</td></tr>
       <tr data-only="win wsl"><td>Claude says it moved the file into the synced folder</td><td>An accented folder name (Tài liệu, Tham Khảo) was typed in a different Unicode form, which made a lookalike folder</td><td>Nothing; the script moved it and removed the lookalike. Later edits use the real path</td></tr>
-      <tr><td>/sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check the skill files are in <code data-only="win">%USERPROFILE%\.claude\skills\sharepoint-artifact</code><code data-only="mac wsl">~/.claude/skills/sharepoint-artifact</code></td></tr>
-      <tr data-only="mac"><td>The installer says no OneDrive for Business folder was found</td><td>OneDrive is signed in but setup isn't finished, so <code>~/Library/CloudStorage</code> has no OneDrive folder yet</td><td>Click the OneDrive icon in the menu bar, finish setup until OneDrive shows in Finder's sidebar, then install again</td></tr>
-      <tr data-only="win"><td>The install script stops: OneDriveCommercial is empty</td><td>No work account is signed in to OneDrive</td><td>Sign in from the OneDrive app, then run the script again</td></tr>
+      <tr><td>/sharepoint-artifact:sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check <code>/plugin</code> lists sharepoint-artifact as installed and enabled</td></tr>
+      <tr data-only="mac"><td>Claude says no OneDrive for Business folder was found</td><td>OneDrive is signed in but setup isn't finished, so <code>~/Library/CloudStorage</code> has no OneDrive folder yet</td><td>Click the OneDrive icon in the menu bar and finish setup until OneDrive shows in Finder's sidebar</td></tr>
       <tr><td>Pages look plainer than claude.ai artifacts</td><td>The claude-artifacts connector isn't on, so the latest design rules can't load</td><td>Turn the connector on in Claude's settings</td></tr>
     </tbody>
   </table>
@@ -551,7 +308,7 @@ Both scripts live in this skill&#39;s base directory and take the same jobs:
 | Link for a file | `resolve-url.ps1 &quot;&lt;path&gt;&quot;` | `resolve-url.sh &quot;&lt;path&gt;&quot;` |
 | Skip the upload wait | `-NoWait` | `--no-wait` |
 
-On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; ...`;
+On Windows call it as `powershell -NoProfile -ExecutionPolicy RemoteSigned -File &quot;&lt;skill dir&gt;\resolve-url.ps1&quot; ...`;
 on macOS and in WSL run `&quot;&lt;skill dir&gt;/resolve-url.sh&quot; ...` directly (it picks the platform itself).
 - macOS: OneDrive for Mac syncs into `~/Library/CloudStorage/OneDrive-&lt;Org&gt;` (your files) and
   `~/Library/CloudStorage/OneDrive-SharedLibraries-&lt;Org&gt;/&lt;Site&gt; - &lt;Library&gt;` (team sites). Write pages there,
@@ -726,6 +483,7 @@ if [[ -z &quot;$ps&quot; ]] || ! command -v wslpath &gt;/dev/null; then
 fi
 
 script=$(wslpath -w &quot;$here/resolve-url.ps1&quot;)
+# Bypass: Windows treats \\wsl.localhost as remote, so RemoteSigned refuses an unsigned script there.
 run() { &quot;$ps&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$script&quot; -Utf8 &quot;$@&quot; &lt;/dev/null | tr -d &#39;\r&#39;; }
 
 case &quot;${1:-}&quot; in
@@ -956,7 +714,7 @@ function run(argv) {
 
 <footer class="band">
 <div class="wrap">
-  <p>To uninstall, delete <code data-only="win">%USERPROFILE%\.claude\skills\sharepoint-artifact</code><code data-only="mac wsl">~/.claude/skills/sharepoint-artifact</code>. The pages you made stay in OneDrive.</p>
+  <p>To uninstall, type <code>/plugin uninstall sharepoint-artifact@artifact-via-sharepoint</code> in Claude Code. The pages you made stay in OneDrive.</p>
   <p>Source, MIT: <a href="https://github.com/dotrunghieu96/artifact_via_sharepoint_skill">github.com/dotrunghieu96/artifact_via_sharepoint_skill</a></p>
 </div>
 </footer>

@@ -21,38 +21,54 @@ Full explainer page: [`docs/index.html`](docs/index.html).
 
 ## Install
 
-In a normal (non-admin) PowerShell window:
+It installs as a Claude Code plugin: Claude Code fetches it from this repo, and no script runs during install.
+In Claude Code, type:
 
-```powershell
-irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex
+```
+/plugin install sharepoint-artifact --marketplace dotrunghieu96/artifact_via_sharepoint_skill
 ```
 
-On macOS, or if you run Claude Code inside WSL (the Windows OneDrive app still does the syncing; pages go under
-`/mnt/c/...`), run this in a terminal instead:
+On Claude Code older than 2.1.275, use two commands:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash
+```
+/plugin marketplace add dotrunghieu96/artifact_via_sharepoint_skill
+/plugin install sharepoint-artifact@artifact-via-sharepoint
 ```
 
-Or copy the `sharepoint-artifact` folder to `~/.claude/skills/` by hand. Restart Claude Code, then
-type `/sharepoint-artifact` or ask for a page "on SharePoint".
+Restart Claude Code, then type `/sharepoint-artifact:sharepoint-artifact` or ask for a page "on SharePoint". Claude creates the
+`Artifacts` folder in your work OneDrive the first time it saves a page.
 
-Uninstall: delete `%USERPROFILE%\.claude\skills\sharepoint-artifact` (`~/.claude/skills/sharepoint-artifact` on
-macOS and WSL).
+Uninstall: `/plugin uninstall sharepoint-artifact@artifact-via-sharepoint`.
+
+Without plugins, copy `skills/sharepoint-artifact` to `~/.claude/skills/` by hand. On Windows, if you downloaded
+the zip, run `Get-ChildItem -Recurse <folder> | Unblock-File` once so PowerShell will run `resolve-url.ps1`.
+
+## What the scripts do
+
+Read them before installing: they are short, and the [explainer page](docs/index.html) shows them in full.
+
+- They only read OneDrive's own settings (the Windows registry, or OneDrive for Mac's settings files) to map a
+  local folder to its SharePoint address, then wait for OneDrive to finish uploading.
+- No network calls, no sign-in, no tokens. They never create share links or change permissions.
+- They write nothing except, when an accented folder name was typed in a different Unicode form, moving the page
+  into the real synced folder and removing the empty lookalike folder.
+- On Windows, Claude runs `resolve-url.ps1` with `-ExecutionPolicy RemoteSigned` for that one process. In WSL it
+  uses `Bypass`, because Windows treats files under `\\wsl.localhost` as remote and RemoteSigned refuses them.
+
+For IT admins: the marketplace can be allow-listed in Claude Code's managed settings.
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
-| `sharepoint-artifact/SKILL.md` | The instructions Claude follows |
-| `sharepoint-artifact/resolve-url.ps1` | Turns a local path into its SharePoint URL using OneDrive's registry of synced libraries, and waits until OneDrive has uploaded the file (`-NoWait` skips that); `-List` shows every synced library |
-| `sharepoint-artifact/resolve-url.sh` | macOS and WSL front end, same options as the PowerShell script. In WSL it converts paths and calls `resolve-url.ps1` through `powershell.exe`; on macOS it runs `resolve-url-mac.js` |
-| `sharepoint-artifact/resolve-url-mac.js` | macOS resolver (JavaScript for Automation, run by the built-in `osascript`): reads OneDrive for Mac's settings to map `~/Library/CloudStorage` folders to their web addresses, and waits for the upload using OneDrive's sync database |
-| `install.ps1` | Windows installer: writes `SKILL.md` and `resolve-url.ps1` into your skills folder and creates `Artifacts` in your work OneDrive |
-| `install.sh` | macOS and WSL installer: downloads the skill files into `~/.claude/skills/` and creates `Artifacts` in your work OneDrive |
+| `.claude-plugin/` | Plugin and marketplace manifests |
+| `skills/sharepoint-artifact/SKILL.md` | The instructions Claude follows |
+| `skills/sharepoint-artifact/resolve-url.ps1` | Turns a local path into its SharePoint URL using OneDrive's registry of synced libraries, and waits until OneDrive has uploaded the file (`-NoWait` skips that); `-List` shows every synced library |
+| `skills/sharepoint-artifact/resolve-url.sh` | macOS and WSL front end, same options as the PowerShell script. In WSL it converts paths and calls `resolve-url.ps1` through `powershell.exe`; on macOS it runs `resolve-url-mac.js` |
+| `skills/sharepoint-artifact/resolve-url-mac.js` | macOS resolver (JavaScript for Automation, run by the built-in `osascript`): reads OneDrive for Mac's settings to map `~/Library/CloudStorage` folders to their web addresses, and waits for the upload using OneDrive's sync database |
 | `docs/template.html` | Source of the explainer page |
 | `docs/index.html` | The explainer page (generated) |
-| `build.ps1` | Regenerates `install.ps1` and `docs/index.html` from the files above |
+| `build.ps1` | Regenerates `docs/index.html` from the files above |
 
 ## Notes
 
@@ -63,8 +79,9 @@ macOS and WSL).
 - Some tenants or sites download `.html` files instead of rendering them. Check the first page you put in a new
   library.
 - Every create or edit ends with the page's SharePoint link.
-- `install.ps1` and `docs/index.html` embed copies of the files in `sharepoint-artifact/`. After changing them,
-  run `powershell -ExecutionPolicy Bypass -File build.ps1`. Skill files must stay ASCII.
+- `docs/index.html` embeds copies of the files in `skills/sharepoint-artifact/`. After changing them, run
+  `powershell -ExecutionPolicy RemoteSigned -File build.ps1`, and bump `version` in `.claude-plugin/plugin.json`
+  so installed copies update.
 
 ## License
 

@@ -1,0 +1,15 @@
+{
+  "name": "artifact-via-sharepoint",
+  "owner": {
+    "name": "dotrunghieu96"
+  },
+  "description": "Claude Code skill that hosts claude.ai-style HTML artifacts on your own SharePoint / OneDrive for Business.",
+  "plugins": [
+    {
+      "name": "sharepoint-artifact",
+      "source": "./",
+      "description": "Make HTML pages to the claude.ai artifact design standard and host them on SharePoint / OneDrive for Business through the OneDrive sync app.",
+      "license": "MIT"
+    }
+  ]
+}

@@ -21,6 +21,7 @@ if [[ -z "$ps" ]] || ! command -v wslpath >/dev/null; then
 fi
 
 script=$(wslpath -w "$here/resolve-url.ps1")
+# Bypass: Windows treats \\wsl.localhost as remote, so RemoteSigned refuses an unsigned script there.
 run() { "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" -Utf8 "$@" </dev/null | tr -d '\r'; }
 
 case "${1:-}" in

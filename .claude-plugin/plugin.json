@@ -1,0 +1,17 @@
+{
+  "name": "sharepoint-artifact",
+  "version": "1.0.0",
+  "description": "Make HTML pages to the claude.ai artifact design standard and host them on SharePoint / OneDrive for Business through the OneDrive sync app.",
+  "author": {
+    "name": "dotrunghieu96"
+  },
+  "homepage": "https://github.com/dotrunghieu96/artifact_via_sharepoint_skill",
+  "repository": "https://github.com/dotrunghieu96/artifact_via_sharepoint_skill",
+  "license": "MIT",
+  "keywords": [
+    "sharepoint",
+    "onedrive",
+    "html",
+    "artifact"
+  ]
+}
