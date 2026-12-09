@@ -22,7 +22,8 @@ saves a page.
 ## Checking a release
 
 Each `v*` release carries `SHA256SUMS` and a build-provenance attestation signed by GitHub Actions, which
-proves the files were built from this repo's tagged source:
+proves the files were built from this repo's tagged source. Releases are immutable: once published,
+neither the assets nor the tag can change.
 
 ```
 gh attestation verify resolve-url.ps1 --repo dotrunghieu96/artifact_via_sharepoint_skill
