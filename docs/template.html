@@ -13,7 +13,7 @@
    PICTURE the route a page takes: Claude Code > synced folder > SharePoint > colleagues
    COLOUR white ground, ink #121212, red #e3120b for the link step, slate #2e6f8e support, pale #e3ecf0 panels
    TYPE Source Serif 4 600 display + Inter text
-   LAYOUT laptop: title across, route full width under it, then install steps beside the script; phone: title, vertical route, steps, script */
+   LAYOUT laptop: title across, route full width under it, then install steps beside the commands; phone: title, vertical route, steps, script */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8edf0);--mut:light-dark(#4a5560,#9fb0ba);--red:light-dark(#e3120b,#ff5a4a);--sl:light-dark(#2e6f8e,#82bcd8);--pan:light-dark(#e3ecf0,#1a2830);--rule:light-dark(#c9d3d9,#2c3d47)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -171,7 +171,7 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
 <section class="band" id="install">
 <div class="wrap grid">
   <div>
-    <h2>Install it with one paste</h2>
+    <h2>Install it as a Claude Code plugin</h2>
     <fieldset class="os" id="os"><legend>Your computer</legend>
       <input type="radio" name="os" id="os-win" value="win"><label for="os-win">Windows</label>
       <input type="radio" name="os" id="os-mac" value="mac"><label for="os-mac">Mac</label>
@@ -187,20 +187,15 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
           <li data-only="mac">The OneDrive app signed in to your work account, with setup finished: <b>OneDrive - your org</b> shows in Finder's sidebar</li>
           <li>The claude-artifacts connector in Claude (optional; it supplies the latest design rules)</li>
         </ul></li>
-      <li data-only="win"><h3>Paste the script into PowerShell</h3><p>A normal window, not admin. It writes two files to <code>%USERPROFILE%\.claude\skills\sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive. Or fetch the same script from GitHub:</p><p><code class="one">irm https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.ps1 | iex</code></p></li>
-      <li data-only="mac"><h3>Run one line in Terminal</h3><p>Open Terminal (Spotlight: <kbd>⌘</kbd> Space, type Terminal) and paste:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p><p>It puts the skill in <code>~/.claude/skills/sharepoint-artifact</code> and creates an <code>Artifacts</code> folder in your work OneDrive, <code>~/Library/CloudStorage/OneDrive-YourOrg</code>. Nothing else to install: it uses tools built into macOS.</p></li>
-      <li data-only="wsl"><h3>Run one line in your WSL shell</h3><p>Install inside WSL, where Claude Code runs; Windows' OneDrive still does the syncing, so pages go under <code>/mnt/c/...</code>:</p><p><code class="one">curl -fsSL https://raw.githubusercontent.com/dotrunghieu96/artifact_via_sharepoint_skill/master/install.sh | bash</code></p></li>
-      <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
+      <li><h3>Add the plugin in Claude Code</h3><p>Type these two commands into Claude Code. Claude Code downloads the plugin from GitHub; no script runs during install, and you can read every file first (below).</p><p><code class="one">/plugin marketplace add dotrunghieu96/artifact_via_sharepoint_skill</code></p><p><code class="one">/plugin install sharepoint-artifact@artifact-via-sharepoint</code></p></li>
+      <li><h3>Restart Claude Code</h3><p>Then type <code>/sharepoint-artifact:sharepoint-artifact</code> and say what you want, or just ask for a page "on SharePoint".</p></li>
       <li><h3>Open the link and share</h3><p>Claude replies with the URL. Open it, then Share &gt; People in your organisation.</p></li>
     </ol>
   </div>
-  <div class="code" data-only="win">
-    <div class="bar"><b>install-sharepoint-artifact.ps1</b><button type="button" data-copy="c-install">Copy script</button></div>
-    <pre id="c-install">{{INSTALL}}</pre>
-  </div>
-  <div class="code" data-only="mac wsl">
-    <div class="bar"><b>install.sh: what the one line runs</b><button type="button" data-copy="c-install-sh">Copy script</button></div>
-    <pre id="c-install-sh">{{INSTALLSH}}</pre>
+  <div class="code">
+    <div class="bar"><b>Type in Claude Code</b><button type="button" data-copy="c-install">Copy</button></div>
+    <pre id="c-install">/plugin marketplace add dotrunghieu96/artifact_via_sharepoint_skill
+/plugin install sharepoint-artifact@artifact-via-sharepoint</pre>
   </div>
 </div>
 </section>
@@ -247,9 +242,8 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
       <tr><td>The browser downloads the page instead of showing it</td><td>That tenant or site is set to download HTML files</td><td>Ask your SharePoint admin, or use a library where pages render</td></tr>
       <tr><td>"Not inside a synced SharePoint/OneDrive for Business library"</td><td>The file is outside every synced folder, or the team site was added as a shortcut</td><td>Click Sync in the library and ask again</td></tr>
       <tr data-only="win wsl"><td>Claude says it moved the file into the synced folder</td><td>An accented folder name (Tài liệu, Tham Khảo) was typed in a different Unicode form, which made a lookalike folder</td><td>Nothing; the script moved it and removed the lookalike. Later edits use the real path</td></tr>
-      <tr><td>/sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check the skill files are in <code data-only="win">%USERPROFILE%\.claude\skills\sharepoint-artifact</code><code data-only="mac wsl">~/.claude/skills/sharepoint-artifact</code></td></tr>
-      <tr data-only="mac"><td>The installer says no OneDrive for Business folder was found</td><td>OneDrive is signed in but setup isn't finished, so <code>~/Library/CloudStorage</code> has no OneDrive folder yet</td><td>Click the OneDrive icon in the menu bar, finish setup until OneDrive shows in Finder's sidebar, then install again</td></tr>
-      <tr data-only="win"><td>The install script stops: OneDriveCommercial is empty</td><td>No work account is signed in to OneDrive</td><td>Sign in from the OneDrive app, then run the script again</td></tr>
+      <tr><td>/sharepoint-artifact:sharepoint-artifact doesn't appear</td><td>Claude Code was open during install</td><td>Restart it; check <code>/plugin</code> lists sharepoint-artifact as installed and enabled</td></tr>
+      <tr data-only="mac"><td>Claude says no OneDrive for Business folder was found</td><td>OneDrive is signed in but setup isn't finished, so <code>~/Library/CloudStorage</code> has no OneDrive folder yet</td><td>Click the OneDrive icon in the menu bar and finish setup until OneDrive shows in Finder's sidebar</td></tr>
       <tr><td>Pages look plainer than claude.ai artifacts</td><td>The claude-artifacts connector isn't on, so the latest design rules can't load</td><td>Turn the connector on in Claude's settings</td></tr>
     </tbody>
   </table>
@@ -281,7 +275,7 @@ html[data-os=win] [data-only]:not([data-only~=win]),html[data-os=mac] [data-only
 
 <footer class="band">
 <div class="wrap">
-  <p>To uninstall, delete <code data-only="win">%USERPROFILE%\.claude\skills\sharepoint-artifact</code><code data-only="mac wsl">~/.claude/skills/sharepoint-artifact</code>. The pages you made stay in OneDrive.</p>
+  <p>To uninstall, type <code>/plugin uninstall sharepoint-artifact@artifact-via-sharepoint</code> in Claude Code. The pages you made stay in OneDrive.</p>
   <p>Source, MIT: <a href="https://github.com/dotrunghieu96/artifact_via_sharepoint_skill">github.com/dotrunghieu96/artifact_via_sharepoint_skill</a></p>
 </div>
 </footer>

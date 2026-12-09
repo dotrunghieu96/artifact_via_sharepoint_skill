@@ -50,7 +50,7 @@ Both scripts live in this skill's base directory and take the same jobs:
 | Link for a file | `resolve-url.ps1 "<path>"` | `resolve-url.sh "<path>"` |
 | Skip the upload wait | `-NoWait` | `--no-wait` |
 
-On Windows call it as `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\resolve-url.ps1" ...`;
+On Windows call it as `powershell -NoProfile -ExecutionPolicy RemoteSigned -File "<skill dir>\resolve-url.ps1" ...`;
 on macOS and in WSL run `"<skill dir>/resolve-url.sh" ...` directly (it picks the platform itself).
 - macOS: OneDrive for Mac syncs into `~/Library/CloudStorage/OneDrive-<Org>` (your files) and
   `~/Library/CloudStorage/OneDrive-SharedLibraries-<Org>/<Site> - <Library>` (team sites). Write pages there,
